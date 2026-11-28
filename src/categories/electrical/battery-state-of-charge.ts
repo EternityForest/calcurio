@@ -51,6 +51,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       unit: 'count',
       tableSelect: 'commonBattery',
       tableField: 'cellCount',
+      default: 1,
       description: 'Number of cells in series.',
       validate: (state) => {
         const cells = valueOf(state, 'cells');

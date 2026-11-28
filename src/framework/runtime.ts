@@ -218,7 +218,10 @@ export class CalculatorRuntime {
   private readonly tableFields = new Map<string, TableFieldBinding>();
   private readonly tableFieldsBySelect = new Map<string, TableFieldBinding[]>();
   private readonly selectFields = new Map<string, SelectFieldBinding>();
-  private readonly selectFieldsBySelect = new Map<string, SelectFieldBinding[]>();
+  private readonly selectFieldsBySelect = new Map<
+    string,
+    SelectFieldBinding[]
+  >();
   private equivalentGroups: readonly (readonly string[])[] = [];
 
   /** Settings the variable list was built from. */
@@ -377,10 +380,7 @@ export class CalculatorRuntime {
 
   /** True when the definition auto-runs computeState on input changes. */
   get hasAutoComputeState(): boolean {
-    return (
-      this.hasComputeState &&
-      this.definition.autoComputeState === true
-    );
+    return this.hasComputeState && this.definition.autoComputeState === true;
   }
 
   /** True while an async `computeState` run is in flight. */
@@ -1293,15 +1293,13 @@ export class CalculatorRuntime {
       // A wired variable takes its value from its source, not a default.
       return null;
     }
-    if (isTableSelectVariable(variable)) {
-      return null;
-    }
+    if (!isTableSelectVariable(variable)) {
+  
     if (variable.computable !== undefined) {
       return null;
     }
-    if (isNumberVariable(variable) && isTableFieldVariable(variable)) {
-      return null;
-    }
+  }
+
     return variable.default ?? null;
   }
 
@@ -1455,6 +1453,16 @@ export class CalculatorRuntime {
         if (this.pinnedNames.has(name) || !this.isTableDerived(name)) {
           continue;
         }
+
+        const binding = this.tableFields.get(name) ||this.selectFields.get(name) ;
+        if (binding === undefined) {
+          continue;
+        }
+        const parentKey = this.selectedKey(binding.selectName);
+        if (parentKey === null) {
+          continue;
+        }
+
         if (!this.shouldAutoUpdate(name)) {
           continue;
         }
@@ -1519,7 +1527,10 @@ export class CalculatorRuntime {
         for (const [targetName, convert] of Object.entries(
           numberSource.equivalent ?? {},
         )) {
-          if (targetName === numberSource.name || this.pinnedNames.has(targetName)) {
+          if (
+            targetName === numberSource.name ||
+            this.pinnedNames.has(targetName)
+          ) {
             continue;
           }
           const target = this.variablesByName.get(targetName);
@@ -1564,7 +1575,10 @@ export class CalculatorRuntime {
         for (const [targetName, convert] of Object.entries(
           stringSource.equivalent ?? {},
         )) {
-          if (targetName === stringSource.name || this.pinnedNames.has(targetName)) {
+          if (
+            targetName === stringSource.name ||
+            this.pinnedNames.has(targetName)
+          ) {
             continue;
           }
           const target = this.variablesByName.get(targetName);
@@ -2093,6 +2107,11 @@ export class CalculatorRuntime {
     this.values[name] = null;
     this.pinnedNames.delete(name);
     this.missingNeeds.delete(name);
+
+        const parentKey = this.selectedKey(name);
+if(parentKey==null){
+  return;
+}
     for (const field of this.tableFieldsBySelect.get(name) ?? []) {
       this.values[field.variable.name] = null;
       this.pinnedNames.delete(field.variable.name);

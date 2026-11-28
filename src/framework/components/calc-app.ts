@@ -412,6 +412,7 @@ export class CalcApp extends LitElement {
     try {
       runtime = this.runtimeFor(handle, registered);
     } catch (error) {
+      console.error(error)
       return html`
         <p class="alert danger calc-errors" role="alert">
           ${registered.definition.title} could not be loaded:

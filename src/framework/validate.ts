@@ -642,10 +642,6 @@ function validateNumberVariable(
       !Number.isFinite(variable.default)
     ) {
       problems.push(`${where}: default must be a finite number.`);
-    } else if (hasSelect || variable.computable !== undefined) {
-      problems.push(
-        `${where}: only a plain input variable may declare a default.`,
-      );
     }
   }
 }

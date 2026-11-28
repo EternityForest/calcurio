@@ -5,12 +5,16 @@
  * `C(V) = Csat + (C0 − Csat) / (1 + (|V| / V0)^n)` used by the calculators.
  *
  * Package sizes are quoted as imperial (EIA) / metric (IEC), e.g. `0402/1005`,
- * so the label is unambiguous. The law is fitted to X5R anchors, so the other
- * class-2 dielectrics are extrapolations of the same shape.
+ * so the label is unambiguous. The law is fitted to empirical MLCC DC-bias
+ * measurement data (see `mlcc-bias-data.ts` and `fitted-bias-params.ts`);
+ * worst-case vendor data is used where multiple vendors are available.
+ * The density-based formula is kept as a fallback for types without
+ * empirical fit data.
  */
 
 import { booleanCell, findRow, numericCell } from '../framework/tables.js';
 import type { TableDefinition, TableRow } from '../framework/types.js';
+import { fittedBiasParams } from './fitted-bias-params.js';
 
 /** Caps the knee voltage at this multiple of the part's voltage rating. */
 const KNEE_VOLTAGE_LIMIT = 1.5;
@@ -167,6 +171,26 @@ export const capacitorTypesTable: TableDefinition = {
       kneeN: 1.25,
     },
     {
+      id: 'x5r-1206',
+      label: '1206/3216 X5R',
+      dielectric: 'X5R',
+      volume: 8,
+      nonlinear: true,
+      kDiel: 1.8,
+      alphaForm: 0.9,
+      kneeN: 2.1,
+    },
+    {
+      id: 'x5r-1210',
+      label: '1210/3225 X5R',
+      dielectric: 'X5R',
+      volume: 16,
+      nonlinear: true,
+      kDiel: 1.8,
+      alphaForm: 0.9,
+      kneeN: 2.1,
+    },
+    {
       id: 'alu-polymer',
       label: 'Aluminium polymer',
       dielectric: 'Conductive polymer',
@@ -252,23 +276,37 @@ export function findCapacitorType(id: string): CapacitorType | null {
 }
 
 /**
+ * Looks up fitted DC-bias parameters for a (dielectric, package, voltageRating)
+ * combination. Returns null when no empirical data is available for that
+ * combination (the density-based fallback is used instead).
+ *
+ * The package string is imperial/metric (e.g. `0805/2012`); the imperial part
+ * is extracted for the lookup key.
+ */
+export function findFittedBiasParams(
+  dielectric: string,
+  packageSize: string,
+  voltageRating: number,
+): { csatRatio: number; kneeVoltage: number; kneeN: number } | null {
+  const dieKey = dielectric.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const imperialPart = packageSize.split('/')[0];
+  const key = `${dieKey}-${imperialPart}-${voltageRating}V`;
+  return fittedBiasParams[key] ?? null;
+}
+
+/**
  * Turns a rated capacitance and voltage rating into the parameters of the
  * DC-bias law. Parts without a modelled bias, or without the data the model
- * needs, resolve to a fixed capacitance.
+ * needs, resolve to a fixed capacitance. When empirical fit data is available
+ * for the (dielectric, package, voltageRating) combination it is used;
+ * otherwise the density-based formula is used as a fallback.
  */
 export function resolveCapacitor(
   type: CapacitorType,
   capacitance: number,
   voltageRating: number,
 ): CapacitorModel {
-  if (
-    !type.nonlinear ||
-    type.volume === null ||
-    type.volume <= 0 ||
-    type.kDiel === null ||
-    type.alphaForm === null ||
-    type.kneeN === null
-  ) {
+  if (!type.nonlinear || type.volume === null || type.volume <= 0) {
     return {
       nonlinear: false,
       capacitance,
@@ -278,8 +316,30 @@ export function resolveCapacitor(
     };
   }
 
-  // Volumetric density in µF per mm³: the capacitance a cubic millimetre of
-  // dielectric holds. The empirical fit is calibrated in those units.
+  // Try empirical fit data first
+  const fitted = findFittedBiasParams(type.dielectric, type.label.split(' ')[0]!, voltageRating);
+  if (fitted !== null) {
+    const kneeVoltage = Math.min(fitted.kneeVoltage, KNEE_VOLTAGE_LIMIT * voltageRating);
+    return {
+      nonlinear: true,
+      capacitance,
+      saturated: fitted.csatRatio * capacitance,
+      kneeVoltage,
+      exponent: fitted.kneeN,
+    };
+  }
+
+  // Fallback: density-based formula (calibrated to X5R anchors)
+  if (type.kDiel === null || type.alphaForm === null || type.kneeN === null) {
+    return {
+      nonlinear: false,
+      capacitance,
+      saturated: capacitance,
+      kneeVoltage: Number.POSITIVE_INFINITY,
+      exponent: 1,
+    };
+  }
+
   const density = (capacitance * 1e6) / type.volume;
   const kneeVoltage = Math.min(
     KNEE_SCALE *

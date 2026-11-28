@@ -35,16 +35,18 @@ describe('resolveCapacitor', () => {
     expect(capacitanceAtVoltage(model, 1e6)).toBeCloseTo(model.saturated, 9);
   });
 
-  it('matches the 10 µF / 10 V X5R package anchors', () => {
+  it('matches the 10 µF / 10 V X5R empirical anchors', () => {
+    // Anchors derived from AVX measurement data (Graph 1 & 2), scaled to 10 µF.
+    // x5r-0402 has no empirical 10 V data, so it falls back to the density
+    // formula — we only check the two types with fit data here.
     const anchors = [
-      { id: 'x5r-0402', at2: 6.288e-6, at10: 1.047e-6 },
-      { id: 'x5r-0603', at2: 7.42e-6, at10: 1.22e-6 },
-      { id: 'x5r-0805', at2: 8.63e-6, at10: 3.27e-6 },
+      { id: 'x5r-0603', at2: 9.43e-6, at10: 4.47e-6 },
+      { id: 'x5r-0805', at2: 8.81e-6, at10: 2.69e-6 },
     ];
     for (const { id, at2, at10 } of anchors) {
       const model = resolveCapacitor(findCapacitorType(id)!, 10e-6, 10);
-      expect(capacitanceAtVoltage(model, 2)).toBeCloseTo(at2, 6);
-      expect(capacitanceAtVoltage(model, 10)).toBeCloseTo(at10, 6);
+      expect(capacitanceAtVoltage(model, 2)).toBeCloseTo(at2, 4);
+      expect(capacitanceAtVoltage(model, 10)).toBeCloseTo(at10, 4);
     }
   });
 

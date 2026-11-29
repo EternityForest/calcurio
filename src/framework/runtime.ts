@@ -2371,16 +2371,12 @@ if(parentKey==null){
       return false
     }
 
-    if(isNumberVariable(variable)){
       const threshold = variable.settlingThreshold;
-    if (!Number.isFinite(result)) {
-          return false;
-        }
+
     
         return typeof current !== 'number' || !nearlyEqual(current, result, threshold);
 
-    }
-    return typeof current !== 'number' || !nearlyEqual(current, result);
+    
   }
 
   private runValidators(): void {

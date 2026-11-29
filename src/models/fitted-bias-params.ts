@@ -64,11 +64,6 @@ export const fittedBiasParams: Readonly<Record<string, FittedBiasParam>> = {
     kneeVoltage: 6.0000,
     kneeN: 2.3667,
   },
-  "x7r-0805-16V": {
-    csatRatio: 1.000000,
-    kneeVoltage: 24.0000,
-    kneeN: 1.0000,
-  },
   "x7r-0603-16V": {
     csatRatio: 0.958084,
     kneeVoltage: 24.0000,

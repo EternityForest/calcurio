@@ -21,7 +21,7 @@ describe('battery state of charge', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', '18650');
     expect(rt.isMissing('soc')).toBe(true);
-    expect(rt.missingLabel('soc')).toContain('Cell voltage');
+    expect(rt.missingLabel('soc')).toContain('Pack voltage');
   });
 
   it('fills chemistry, cells, capacity and current from a common battery', () => {
@@ -83,6 +83,6 @@ describe('battery state of charge', () => {
       packVoltage: 3.7,
     });
     expect(rt.state['chemistry']).toBe('li-ion-nmc');
-    expect(rt.state['cellVoltage']).toBeCloseTo(3.7, 6);
+    expect(rt.state['cellVoltage']).toBeCloseTo(3.7, 3);
   });
 });

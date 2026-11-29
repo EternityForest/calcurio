@@ -118,16 +118,10 @@ function isSolvable(
   if (variable.takeFrom !== undefined) {
     return true;
   }
+  // Table-select variables cannot be solved — they have no computable
+  // function and their values come only from user selection or defaults.
   if (isTableSelectVariable(variable)) {
-    // A table select only has a row to find when a plain table field reads it.
-    // A lookup field that varies with another variable cannot supply the row
-    // on its own, but one that reads at its standard point can.
-    return definition.variables.some(
-      (other) =>
-        isNumberVariable(other) &&
-        other.tableSelect === variable.name &&
-        !readsVaryingLookup(other, definition, tables),
-    );
+    return false;
   }
   if (variable.computable !== undefined) {
     return true;

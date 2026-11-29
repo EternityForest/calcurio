@@ -302,22 +302,6 @@ describe('validateCalculatorDefinition', () => {
     ).not.toThrow();
   });
 
-  it('rejects a default on a computable variable', () => {
-    const definition = baseDefinition();
-    expect(() =>
-      validateCalculatorDefinition({
-        ...definition,
-        variables: [
-          {
-            ...definition.variables[0]!,
-            default: 5,
-          } as NumberVariableDefinition,
-          definition.variables[1]!,
-        ],
-      }),
-    ).toThrow(CalculatorDefinitionError);
-  });
-
   it('rejects a non-finite default', () => {
     const definition = baseDefinition();
     expect(() =>

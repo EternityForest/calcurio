@@ -219,7 +219,7 @@ export type AccelerationUnit = 'm/s^2' | 'ft/s^2' | 'g_n';
 export type AngleUnit = 'rad' | 'deg' | 'grad' | 'arcmin' | 'arcsec';
 
 /** Dimensionless units (count, percent). */
-export type DimensionlessUnit = 'count' | 'percent' | '1';
+export type DimensionlessUnit = 'count' | 'percent' | '1' | 'one' | 'ppm' | 'ppb' | 'ppt';
 
 /** Decibel units (logarithmic - require special conversion handling). */
 export type DecibelUnit = 'dB' | 'dBm' | 'dBSPL';
@@ -488,10 +488,11 @@ const UNIT_TO_MEASURE: ReadonlyMap<UnitSymbol, MeasureName> = new Map([
   ['count', 'dimensionless'],
   ['percent', 'dimensionless'],
   ['1', 'dimensionless'],
+  ['one', 'dimensionless'],
   // Decibel
-  ['dB', 'decibel'],
-  ['dBm', 'decibel'],
-  ['dBSPL', 'decibel'],
+  ['dB', 'dimensionless'],
+  ['dBm', 'power'],
+  ['dBSPL', 'pressure'],
   // Data
   ['bit', 'data'],
   ['byte', 'data'],
@@ -585,8 +586,9 @@ const MEASURE_UNITS: ReadonlyMap<MeasureName, readonly UnitSymbol[]> = new Map([
   ['velocity', ['m/s', 'km/h', 'mi/h', 'ft/s', 'knot']],
   ['acceleration', ['m/s^2', 'ft/s^2', 'g_n']],
   ['angle', ['rad', 'deg', 'grad', 'arcmin', 'arcsec']],
-  ['dimensionless', ['count', 'percent', '1']],
-  ['decibel', ['dB', 'dBm', 'dBSPL']],
+  ['dimensionless', ['count', 'percent', '1',"one","ppm","ppb","ppt","dB"]],
+  ['power', ['W', 'mW', 'kW', 'MW', 'GW', 'dBm']],
+  ['pressure', ['Pa', 'kPa', 'MPa', 'hPa', 'bar', 'mbar', 'atm', 'torr', 'psi', 'ksi', 'dBSPL']],
   ['area', ['m^2', 'cm^2', 'mm^2', 'km^2', 'in^2', 'ft^2', 'yd^2', 'mi^2', 'ac', 'ha']],
   ['volume', ['m^3', 'cm^3', 'mm^3', 'l', 'ml', 'gal', 'ft^3', 'in^3', 'yd^3', 'cf']],
   ['flow_rate', ['m^3/s', 'l/min', 'l/s', 'gal/min', 'gal/s', 'ft^3/s', 'cfm']],
@@ -791,6 +793,67 @@ function convertSpecialRatio(
   from: UnitSymbol,
   to: UnitSymbol,
 ): number | null {
+  
+  // dBm is treated as a power unit (milliwatts)
+  if(from=="dBm"){
+      value = 10**(value/10);
+      from = "mW";
+      if (!to.startsWith("dB")){
+        const result = mathjs.unit(value, from).to(to);
+        return result.toNumber() as number;
+      }
+  }
+
+  if (to=="dBm"){
+    const inmw = mathjs.unit(value, from).to("mW").toNumber() as number;
+    return 10 * Math.log10(inmw);
+  }
+
+  // dBSPL is treated as a pressure unit (Pa)
+  if(from=="dBSPL"){
+      value = 20e-6 * Math.pow(10, value / 20);
+      from = "Pa";
+      if (!to.startsWith("dB")){
+        const result = mathjs.unit(value, from).to(to);
+        return result.toNumber() as number;
+      }
+  }
+
+  if (to=="dBSPL"){
+    const pa = mathjs.unit(value, from).to("Pa").toNumber() as number;
+    const p0 = 20e-6; // 20 µPa reference sound pressure in air
+    if (pa <= 0) {
+      return -Infinity;
+    }
+    return 20 * Math.log10(pa / p0);
+  }
+
+  // dB is a ratio unit - convert to/from linear scale
+  if(from=="dB"){
+      value = 10**(value/10);
+      from = "1";
+      if (!to.startsWith("dB")){
+        const result = mathjs.unit(value, from).to(to);
+        return result.toNumber() as number;
+      }
+  }
+
+  if (to=="dB"){
+    // Convert from dimensionless or other units to dB
+    let linearValue: number;
+    if (from === '1' || from === 'count') {
+      linearValue = value;
+    } else {
+      linearValue = mathjs.unit(value, from).to("1").toNumber() as number;
+    }
+    if (linearValue <= 0) {
+      return -Infinity;
+    }
+    return 10 * Math.log10(linearValue);
+  }
+
+  
+  
   const multipliers: Record<string, number> = {
     percent: 0.01,
     ppm: 1e-6,

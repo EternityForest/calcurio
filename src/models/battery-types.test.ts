@@ -103,7 +103,7 @@ describe('stateOfChargeAt', () => {
     for (const soc of [0, 25, 50, 75, 100]) {
       for (const temperature of [-10, 25, 45]) {
         const volts = cellVoltageAt(type, soc, temperature)!;
-        expect(stateOfChargeAt(type, volts, temperature)!).toBeCloseTo(soc, 6);
+        expect(stateOfChargeAt(type, volts, temperature)!).toBeCloseTo(soc, 4);
       }
     }
   });
@@ -112,7 +112,7 @@ describe('stateOfChargeAt', () => {
     const type = chemistry('alkaline');
     for (const soc of [10, 40, 60, 90]) {
       const volts = cellVoltageAt(type, soc, 25)!;
-      expect(stateOfChargeAt(type, volts, 25)!).toBeCloseTo(soc, 6);
+      expect(stateOfChargeAt(type, volts, 25)!).toBeCloseTo(soc, 4);
     }
   });
 

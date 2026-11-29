@@ -267,7 +267,7 @@ export function stateOfChargeAt(
     [null, temperature],
     [null, REFERENCE_TEMPERATURE],
     cellVoltage,
-    20,
+    40,
     clamp
   );
 }

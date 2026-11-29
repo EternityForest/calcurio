@@ -60,6 +60,22 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       },
     },
     {
+      name: 'capacity',
+      label: 'Capacity',
+      unit: 'Ah',
+      tableSelect: 'commonBattery',
+      tableField: 'capacity',
+      description: 'Typical average capacity of the selected battery.',
+    },
+    {
+      name: 'maxCurrent',
+      label: 'Max discharge current',
+      unit: 'A',
+      tableSelect: 'commonBattery',
+      tableField: 'maxCurrent',
+      description: 'Typical maximum continuous discharge current.',
+    },
+    {
       name: 'temperature',
       label: 'Temperature',
       unit: 'degC',
@@ -144,6 +160,25 @@ export const batteryStateOfCharge: CalculatorDefinition = {
         return volts === null ? missing([]) : volts * cells;
       },
     },
+    {
+      name: 'cellVoltage',
+      label: 'Cell voltage',
+      unit: 'V',
+      defaultDisplayUnit: 'V',
+      editable: false,
+      description: 'Resting voltage of a single cell in the pack.',
+      computable: (state) => {
+        const cells = valueOf(state, 'cells');
+        if (cells === null || cells < 1) {
+          return missing(['cells']);
+        }
+        const packVoltage = valueOf(state, 'packVoltage');
+        if (packVoltage === null) {
+          return missing(['packVoltage']);
+        }
+        return packVoltage / cells;
+      },
+    },
   ],
   testCases: [
     {
@@ -151,7 +186,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'li-ion-nmc',
       cells: 1,
       temperature: 25,
+      capacity: 3.0,
+      maxCurrent: 10,
       soc: 50,
+      cellVoltage: 3.7,
       packVoltage: 3.7,
     },
     {
@@ -159,7 +197,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'lifepo4',
       cells: 4,
       temperature: 25,
+      capacity: 100,
+      maxCurrent: 100,
       soc: 100,
+      cellVoltage: 3.45,
       packVoltage: 13.8,
     },
     {
@@ -167,7 +208,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'alkaline',
       cells: 6,
       temperature: 25,
+      capacity: 0.5,
+      maxCurrent: 0.025,
       soc: 0,
+      cellVoltage: 0.9,
       packVoltage: 5.4,
     },
     {
@@ -175,7 +219,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'lithium-coin-3v',
       cells: 1,
       temperature: 25,
+      capacity: 0.225,
+      maxCurrent: 0.003,
       soc: 75,
+      cellVoltage: 3.1,
       packVoltage: 3.1,
     },
     {
@@ -183,7 +230,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'flooded-lead-acid',
       cells: 6,
       temperature: 45,
+      capacity: 50,
+      maxCurrent: 300,
       soc: 50,
+      cellVoltage: 2.039,
       packVoltage: 12.234,
     },
     {
@@ -191,7 +241,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'alkaline',
       cells: 1,
       temperature: -10,
+      capacity: 2.5,
+      maxCurrent: 0.5,
       soc: 25,
+      cellVoltage: 1.2605,
       packVoltage: 1.2605,
     },
     {
@@ -199,7 +252,10 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       chemistry: 'alkaline',
       cells: 1,
       temperature: 25,
+      capacity: 1.0,
+      maxCurrent: 0.3,
       soc: 100,
+      cellVoltage: 1.6,
       packVoltage: 1.6,
     },
   ],

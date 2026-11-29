@@ -964,7 +964,8 @@ export class CalculatorRuntime {
       Object.entries(this.values)
         .filter(
           ([name, value]) =>
-            value !== null && (includeDerived || this.isEditable(name)),
+            value !== null && (includeDerived || this.isEditable(name)) &&
+            !this.isTableDerived(name),
         )
         .map(([name]) => name),
     );
@@ -1293,13 +1294,10 @@ export class CalculatorRuntime {
       // A wired variable takes its value from its source, not a default.
       return null;
     }
-    if (!isTableSelectVariable(variable)) {
-  
-    if (variable.computable !== undefined) {
+    if (isTableSelectVariable(variable)) {
+      // Table selects start empty; applyTableDefaults handles their default.
       return null;
     }
-  }
-
     return variable.default ?? null;
   }
 
@@ -1449,12 +1447,32 @@ export class CalculatorRuntime {
   private applyTableLookups(): void {
     for (let round = 0; round < MAX_REFINEMENT_ROUNDS; round += 1) {
       let restart = false;
+
+      // First pass: compute table selects so they derive from field values.
+      // This must happen before processing dependent fields.
+      for (const name of this.derivedNames) {
+        const variable = this.variablesByName.get(name);
+        if (variable === undefined || !isTableSelectVariable(variable)) {
+          continue;
+        }
+        if (this.pinnedNames.has(name)) {
+          continue;
+        }
+        if (!this.shouldAutoUpdate(name)) {
+          continue;
+        }
+        if (this.computeVariable(name)) {
+          restart = true;
+        }
+      }
+
+      // Second pass: compute table fields and select fields from their parent.
       for (const name of this.order) {
         if (this.pinnedNames.has(name) || !this.isTableDerived(name)) {
           continue;
         }
 
-        const binding = this.tableFields.get(name) ||this.selectFields.get(name) ;
+        const binding = this.tableFields.get(name) || this.selectFields.get(name);
         if (binding === undefined) {
           continue;
         }
@@ -1731,12 +1749,54 @@ export class CalculatorRuntime {
     if (binding === undefined) {
       return false;
     }
-    const next = this.deriveSelectionKey(binding);
+    // Bound selects (those with a parent tableSelect) always follow their parent.
+    if (variable.tableSelect !== undefined) {
+      const next = this.deriveSelectionKey(binding);
+      const current = this.values[variable.name] ?? null;
+      if (current === next) {
+        return false;
+      }
+      this.values[variable.name] = next;
+      this.missingNeeds.delete(variable.name);
+      return variable.input !== false;
+    }
+    // Standalone select: check for referencing fields first.
+    const referencingFields =
+      this.tableFieldsBySelect.get(variable.name) ?? [];
+    if (referencingFields.length > 0) {
+      // Driven by referencing fields. Try to derive when at least one has
+      // a finite value; leave current value alone when none do.
+      const hasFiniteFields = referencingFields.some((field) => {
+        const value = this.values[field.variable.name];
+        return typeof value === 'number' && Number.isFinite(value);
+      });
+      if (!hasFiniteFields) {
+        return false;
+      }
+      // Derive from referencing field values.
+      const next = this.deriveSelectionKey(binding);
+      const current = this.values[variable.name] ?? null;
+      if (current === next) {
+        return false;
+      }
+      this.values[variable.name] = next;
+      this.missingNeeds.delete(variable.name);
+      return variable.input !== false;
+    }
+    // No referencing fields — apply default if valid and current is unset.
     const current = this.values[variable.name] ?? null;
-    if (current === next) {
+    if (current !== null) {
       return false;
     }
-    this.values[variable.name] = next;
+    const defaultKey = variable.default;
+    if (defaultKey === undefined) {
+      return false;
+    }
+    const row = findRow(binding.table, defaultKey);
+    if (row === undefined || !rowMatchesFilter(row, variable.filter)) {
+      return false;
+    }
+    this.values[variable.name] = defaultKey;
     this.missingNeeds.delete(variable.name);
     return variable.input !== false;
   }
@@ -2108,10 +2168,6 @@ export class CalculatorRuntime {
     this.pinnedNames.delete(name);
     this.missingNeeds.delete(name);
 
-        const parentKey = this.selectedKey(name);
-if(parentKey==null){
-  return;
-}
     for (const field of this.tableFieldsBySelect.get(name) ?? []) {
       this.values[field.variable.name] = null;
       this.pinnedNames.delete(field.variable.name);

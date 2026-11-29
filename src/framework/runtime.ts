@@ -2367,6 +2367,9 @@ if(parentKey==null){
       return false;
     }
    
+    if (typeof result !== 'number' || !Number.isFinite(result)) {
+      return false
+    }
 
     if(isNumberVariable(variable)){
       const threshold = variable.settlingThreshold;

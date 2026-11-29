@@ -9,6 +9,15 @@ export type CalcValue = number | string | null;
 /** The complete internal state of one calculator. */
 export type CalcState = Record<string, CalcValue>;
 
+/**
+ * State and display-unit portion of a bookmark. A stored bookmark adds
+ * identity metadata; links and runtime snapshots use this payload directly.
+ */
+export interface CalculatorSnapshot {
+  readonly state: CalcState;
+  readonly units: Record<string, UnitSymbol>;
+}
+
 /** Fields shared by every kind of calculator variable. */
 export interface VariableBase {
   /** Identifier used as a key in the state object. */
@@ -96,7 +105,7 @@ export interface NumberVariableDefinition extends VariableBase {
 
   /* How closely the calculated value must agree
    with the currrent value to consider it the same */
-   
+
   readonly settlingThreshold?: number;
   /**
    * Computes the value from the state, or returns `missing([...])` when the
@@ -127,7 +136,9 @@ export interface NumberVariableDefinition extends VariableBase {
    * whichever members a table lookup leaves blank. Only consulted when no
    * unambiguous table row matches.
    */
-  readonly equivalent?: Readonly<Record<string, (value: number) => number|string>>;
+  readonly equivalent?: Readonly<
+    Record<string, (value: number) => number | string>
+  >;
   /**
    * Value the variable starts at when no value has been stored yet. Ignored
    * for variables that can be computed from the state.
@@ -180,7 +191,9 @@ export interface TextVariableDefinition extends VariableBase {
   /** Text the variable starts with when no value has been stored yet. */
   readonly default?: string;
   readonly pattern?: string;
-  readonly equivalent?: Readonly<Record<string, (value: string) => number|string>>;
+  readonly equivalent?: Readonly<
+    Record<string, (value: string) => number | string>
+  >;
 }
 
 /** One value in a calculator: numeric, text, or a table row selection. */
@@ -323,6 +336,36 @@ export type ConfigValue = number | string | boolean;
 /** A calculator's current settings, keyed by config field name. */
 export type CalculatorConfig = Readonly<Record<string, ConfigValue>>;
 
+/** Source values available when a calculator link builds its action. */
+export interface CalculatorLinkContext {
+  /** Full runtime state, including computed values. */
+  readonly state: Readonly<CalcState>;
+  /** Display units for numeric fields. */
+  readonly units: Readonly<Record<string, UnitSymbol>>;
+  /** Current calculator settings. */
+  readonly config: CalculatorConfig;
+}
+
+/** Opens another calculator on the navigation stack. */
+export interface OpenCalculatorLinkAction {
+  readonly kind: 'openCalculator';
+  readonly categoryId: string;
+  readonly calculatorId: string;
+  readonly config?: CalculatorConfig;
+  readonly bookmark: CalculatorSnapshot;
+}
+
+/** Wrapper object for link actions so future action kinds can be added. */
+export type CalculatorLinkAction = OpenCalculatorLinkAction;
+
+/** One ordered, labeled calculator link button. */
+export interface CalculatorLink {
+  readonly label: string;
+  readonly createAction: (
+    context: CalculatorLinkContext,
+  ) => CalculatorLinkAction;
+}
+
 /**
  * One user-adjustable setting that shapes a calculator's variable list. Config
  * is fixed when the calculator is built: the number and identity of variables
@@ -389,6 +432,11 @@ export interface CalculatorDefinition {
    * their existing behaviour.
    */
   readonly autoComputeState?: boolean;
+  /**
+   * Ordered, labeled buttons that create wrapped navigation actions from the
+   * current calculator state, units, and config.
+   */
+  readonly links?: readonly CalculatorLink[];
 }
 
 /** Shape of a lazily imported category module. */

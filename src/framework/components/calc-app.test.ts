@@ -245,3 +245,85 @@ describe('CalcApp', () => {
     expect(typeof hub.onChanged).toBe('function');
   });
 });
+
+describe('CalcApp calculator links', () => {
+  afterEach(() => {
+    window.location.hash = '#';
+    document.body.replaceChildren();
+  });
+
+  function sourceDefinition(): CalculatorDefinition {
+    return {
+      id: 'source',
+      title: 'Source',
+      variables: [
+        {
+          name: 'value',
+          label: 'Value',
+          unit: 'V',
+          default: 42,
+        },
+      ],
+      links: [
+        {
+          label: 'Open target',
+          createAction: (context) => ({
+            kind: 'openCalculator',
+            categoryId: 'basic',
+            calculatorId: 'target',
+            bookmark: {
+              state: { value: context.state['value'] ?? null },
+              units: { value: 'V' },
+            },
+          }),
+        },
+      ],
+    };
+  }
+
+  function targetDefinition(): CalculatorDefinition {
+    return {
+      id: 'target',
+      title: 'Target',
+      variables: [
+        {
+          name: 'value',
+          label: 'Value',
+          unit: 'V',
+        },
+      ],
+    };
+  }
+
+  it('opens a new seeded calculator view and returns with Back', async () => {
+    const element = await mount({
+      basic: {
+        title: 'Basic',
+        description: 'Basic calculators.',
+        load: async () => moduleWith(sourceDefinition(), targetDefinition()),
+      },
+    });
+
+    button(element, 'category-basic').click();
+    await vi.waitFor(() => {
+      expect(
+        element.querySelector('[data-testid="calculator-source"]'),
+      ).not.toBeNull();
+    });
+    button(element, 'calculator-source').click();
+    await element.updateComplete;
+    button(element, 'link-0').click();
+
+    await vi.waitFor(() => {
+      expect(element.textContent).toContain('Target');
+      const input = element.querySelector<HTMLInputElement>(
+        'calc-variable-field input.calc-value-input',
+      );
+      expect(input?.value).toBe('42');
+    });
+
+    button(element, 'back').click();
+    await element.updateComplete;
+    expect(element.textContent).toContain('Source');
+  });
+});

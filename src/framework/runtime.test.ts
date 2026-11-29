@@ -340,6 +340,28 @@ describe('CalculatorRuntime', () => {
     expect(runtime.formattedValue('a')).toBe('1');
   });
 
+  it('applies partial link snapshots and derives the rest', () => {
+    const runtime = new CalculatorRuntime(doublingDefinition());
+    runtime.applySnapshot({
+      state: { b: 3, c: 9 },
+      units: { b: 'V' },
+    });
+    expect(runtime.state['b']).toBe(3);
+    expect(runtime.state['c']).toBe(9);
+    expect(runtime.state['a']).toBe(6);
+    expect(runtime.displayUnitFor('b')).toBe('V');
+  });
+
+  it('rejects unknown variables in link snapshots', () => {
+    const runtime = new CalculatorRuntime(doublingDefinition());
+    expect(() =>
+      runtime.applySnapshot({
+        state: { extra: 1 },
+        units: {},
+      }),
+    ).toThrow(StateLoadError);
+  });
+
   it('rejects invalid saved states', () => {
     const runtime = new CalculatorRuntime(doublingDefinition());
     expect(() => runtime.loadState({ a: 2, b: 1, c: null, extra: 1 })).toThrow(
@@ -773,7 +795,12 @@ describe('computeState', () => {
         variables: [
           { name: 'a', label: 'A', unit: 'V' },
           { name: 'b', label: 'B', unit: 'V' },
-          { name: 'sum', label: 'Sum', unit: 'V', computable: () => unchanged() },
+          {
+            name: 'sum',
+            label: 'Sum',
+            unit: 'V',
+            computable: () => unchanged(),
+          },
         ],
         autoComputeState: true,
         computeState,
@@ -807,7 +834,10 @@ describe('computeState', () => {
 
     it('auto-runs computeState after an input change with debounce', async () => {
       const runtime = new CalculatorRuntime(
-        autoComputeDefinition((state) => ({ ...state, sum: (state['a'] as number) + (state['b'] as number) })),
+        autoComputeDefinition((state) => ({
+          ...state,
+          sum: (state['a'] as number) + (state['b'] as number),
+        })),
       );
       runtime.setDisplayText('a', '1');
       runtime.setDisplayText('b', '2');
@@ -1217,7 +1247,7 @@ const densityTable: TableDefinition = {
       label: 'Density',
       unit: 'kg/m^3@degC,kPa',
       kind: 'lookup',
-      standards: { 'degC': 20, kPa: 101.325 },
+      standards: { degC: 20, kPa: 101.325 },
     },
   ],
   rows: [
@@ -1608,4 +1638,3 @@ describe('CalculatorRuntime select bound to a select', () => {
     ).toThrow(/tableSelect "nope" is not a variable/);
   });
 });
-

@@ -6,7 +6,11 @@ import type { KeyValueStorage } from '../bookmarks.js';
 import { missing } from '../missing.js';
 import { CalculatorRuntime } from '../runtime.js';
 import { TableRegistry } from '../tables.js';
-import type { CalculatorDefinition, TableDefinition } from '../types.js';
+import type {
+  CalculatorDefinition,
+  CalculatorLinkAction,
+  TableDefinition,
+} from '../types.js';
 import { unchanged } from '../unchanged.js';
 import { CalculatorView } from './calculator-view.js';
 import { BookmarksDialog } from './bookmarks-dialog.js';
@@ -89,11 +93,15 @@ function wiredDefinition(): CalculatorDefinition {
 async function mount(
   runtime: CalculatorRuntime,
   bookmarks: BookmarkStore | null,
+  onNavigate?: (action: CalculatorLinkAction) => void,
 ): Promise<CalculatorView> {
   const view = new CalculatorView();
   view.runtime = runtime;
   view.globalId = 'basic.doubling';
   view.bookmarks = bookmarks;
+  if (onNavigate !== undefined) {
+    view.onNavigate = onNavigate;
+  }
   document.body.append(view);
   await view.updateComplete;
   return view;
@@ -228,7 +236,9 @@ describe('CalculatorView', () => {
           unit: 'V',
           editable: false,
           computable: (state) =>
-            state['input'] === null ? missing(['input']) : (state['input'] as number) * 2,
+            state['input'] === null
+              ? missing(['input'])
+              : (state['input'] as number) * 2,
         },
       ],
     };
@@ -580,5 +590,84 @@ describe('CalculatorView autoComputeState', () => {
       );
       expect(input?.value).toBe('3');
     });
+  });
+});
+
+describe('CalculatorView links', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function linkedDefinition(): CalculatorDefinition {
+    return {
+      id: 'linked',
+      title: 'Linked',
+      variables: [
+        {
+          name: 'value',
+          label: 'Value',
+          unit: 'V',
+          default: 7,
+        },
+      ],
+      links: [
+        {
+          label: 'Open target',
+          createAction: (context) => ({
+            kind: 'openCalculator',
+            categoryId: 'basic',
+            calculatorId: 'target',
+            config: { nResistors: 3 },
+            bookmark: {
+              state: { value: context.state['value'] ?? null },
+              units: { value: 'V' },
+            },
+          }),
+        },
+        {
+          label: 'Second action',
+          createAction: () => ({
+            kind: 'openCalculator',
+            categoryId: 'basic',
+            calculatorId: 'other',
+            bookmark: { state: {}, units: {} },
+          }),
+        },
+      ],
+    };
+  }
+
+  it('renders ordered links and emits wrapped bookmark actions', async () => {
+    const onNavigate = vi.fn();
+    const view = await mount(
+      new CalculatorRuntime(linkedDefinition()),
+      null,
+      onNavigate,
+    );
+    const first = view.querySelector<HTMLButtonElement>(
+      '[data-testid="link-0"]',
+    );
+    const second = view.querySelector<HTMLButtonElement>(
+      '[data-testid="link-1"]',
+    );
+    if (first === null || second === null) {
+      throw new Error('Missing link buttons.');
+    }
+    expect(first.textContent).toContain('Open target');
+    expect(second.textContent).toContain('Second action');
+
+    first.click();
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    const action = onNavigate.mock.calls[0]?.[0] as
+      CalculatorLinkAction | undefined;
+    if (action === undefined) {
+      throw new Error('Missing link action.');
+    }
+    expect(action.kind).toBe('openCalculator');
+    expect(action.categoryId).toBe('basic');
+    expect(action.calculatorId).toBe('target');
+    expect(action.config?.['nResistors']).toBe(3);
+    expect(action.bookmark.state['value']).toBe(7);
+    expect(action.bookmark.units['value']).toBe('V');
   });
 });

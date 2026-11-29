@@ -264,6 +264,12 @@ calc-app {
   gap: 0.5rem;
 }
 
+.calc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .calc-status {
   margin: 0;
 }

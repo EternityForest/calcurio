@@ -7,7 +7,12 @@ import { errorMessage } from '../errors.js';
 import type { OutputDisplayItem } from '../output.js';
 import type { CalculatorRuntime, ValueUpdateResult } from '../runtime.js';
 import type { UnitSymbol } from '../units.js';
-import type { ConfigFieldDefinition, VariableDefinition } from '../types.js';
+import type {
+  CalculatorLink,
+  CalculatorLinkAction,
+  ConfigFieldDefinition,
+  VariableDefinition,
+} from '../types.js';
 import { isTableSelectVariable, isTextVariable } from '../types.js';
 import { configControl } from './config-control.js';
 import { BookmarksDialog } from './bookmarks-dialog.js';
@@ -26,11 +31,13 @@ export class CalculatorView extends LitElement {
     runtime: { attribute: false },
     globalId: { attribute: true },
     bookmarks: { attribute: false },
+    onNavigate: { attribute: false },
   };
 
   declare runtime: CalculatorRuntime | undefined;
   declare globalId: string | undefined;
   declare bookmarks: BookmarkStore | null | undefined;
+  declare onNavigate?: (action: CalculatorLinkAction) => void;
 
   private unsubscribe: (() => void) | null = null;
   private status = '';
@@ -98,6 +105,7 @@ export class CalculatorView extends LitElement {
             .filter((variable) => variable.hidden !== true)
             .map((variable) => this.renderField(runtime, variable))}
         </div>
+        ${this.renderLinks(runtime)}
         <div class="calc-actions">
           <button
             class="button"
@@ -213,7 +221,10 @@ export class CalculatorView extends LitElement {
     };
     const base =
       setterButtonLabels !== undefined && setterButtonLabels.length > 0
-        ? { ...baseParts, setterButtons: setterButtonLabels as readonly string[] }
+        ? {
+            ...baseParts,
+            setterButtons: setterButtonLabels as readonly string[],
+          }
         : baseParts;
 
     if (isTableSelectVariable(variable)) {
@@ -321,6 +332,68 @@ export class CalculatorView extends LitElement {
     const setter = buttons[index].setter;
     const newValue = setter(runtime.state);
     runtime.setFromSetter(name, newValue);
+  }
+
+  /** Renders navigation links defined on the calculator definition. */
+  private renderLinks(
+    runtime: CalculatorRuntime,
+  ): TemplateResult | typeof nothing {
+    const links = runtime.definition.links;
+    if (links === undefined || links.length === 0) {
+      return nothing;
+    }
+    return html`
+      <div class="calc-links">
+        ${links.map(
+          (link, index) => html`
+            <button
+              class="button calc-link-button"
+              type="button"
+              data-testid="link-${index}"
+              @click=${() => this.handleLink(link)}
+            >
+              ${link.label}
+            </button>
+          `,
+        )}
+      </div>
+    `;
+  }
+
+  /** Builds a wrapped link action and sends it to the navigation owner. */
+  private handleLink(link: CalculatorLink): void {
+    const runtime = this.runtime;
+    const onNavigate = this.onNavigate;
+    if (runtime === undefined) {
+      this.status = 'Could not open link: calculator is not ready.';
+      this.requestUpdate();
+      return;
+    }
+    if (onNavigate === undefined) {
+      this.status = 'Could not open link: navigation is unavailable.';
+      this.requestUpdate();
+      return;
+    }
+    try {
+      const action = link.createAction({
+        state: runtime.state,
+        units: runtime.snapshot().units,
+        config: runtime.config,
+      });
+      if (action.kind !== 'openCalculator') {
+        throw new Error('unsupported link action.');
+      }
+      if (
+        action.categoryId.trim() === '' ||
+        action.calculatorId.trim() === ''
+      ) {
+        throw new Error('the target calculator is not identified.');
+      }
+      onNavigate(action);
+    } catch (error) {
+      this.status = `Could not open link: ${errorMessage(error)}`;
+      this.requestUpdate();
+    }
   }
 
   private renderErrors(

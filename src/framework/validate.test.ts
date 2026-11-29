@@ -422,7 +422,6 @@ describe('validateCalculatorDefinition equivalent', () => {
     ).toThrow(CalculatorDefinitionError);
   });
 
-
   it('rejects a pair that is only declared one way', () => {
     const definition = equivalentDefinition();
     const area = definition.variables[0] as NumberVariableDefinition;
@@ -497,7 +496,9 @@ describe('validateCalculatorDefinition bound selects', () => {
 
   it('rejects a tableSelect that names the variable itself', () => {
     expect(() =>
-      validateCalculatorDefinition(boundDefinition({ tableSelect: 'chemistry' })),
+      validateCalculatorDefinition(
+        boundDefinition({ tableSelect: 'chemistry' }),
+      ),
     ).toThrow(/must not name the variable itself/);
   });
 
@@ -524,5 +525,65 @@ describe('validateCalculatorDefinition bound selects', () => {
         ],
       }),
     ).toThrow(/is not a table-select variable/);
+  });
+});
+
+describe('validateCalculatorDefinition links', () => {
+  function validLinks(): NonNullable<CalculatorDefinition['links']> {
+    return [
+      {
+        label: 'Open another calculator',
+        createAction: (context) => ({
+          kind: 'openCalculator',
+          categoryId: 'basic',
+          calculatorId: 'sample',
+          bookmark: {
+            state: { b: context.state['b'] ?? null },
+            units: {},
+          },
+        }),
+      },
+    ];
+  }
+
+  it('accepts a link with a labeled action function', () => {
+    expect(() =>
+      validateCalculatorDefinition({
+        ...baseDefinition(),
+        links: validLinks(),
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects a non-array links field', () => {
+    expect(() =>
+      validateCalculatorDefinition({
+        ...baseDefinition(),
+        links: 'nope' as unknown as NonNullable<CalculatorDefinition['links']>,
+      }),
+    ).toThrow(CalculatorDefinitionError);
+  });
+
+  it('rejects a link with an empty label', () => {
+    const links = validLinks();
+    expect(() =>
+      validateCalculatorDefinition({
+        ...baseDefinition(),
+        links: [{ ...links[0]!, label: '' }],
+      }),
+    ).toThrow(CalculatorDefinitionError);
+  });
+
+  it('rejects a link without an action function', () => {
+    expect(() =>
+      validateCalculatorDefinition({
+        ...baseDefinition(),
+        links: [
+          {
+            label: 'Broken',
+          } as unknown as NonNullable<CalculatorDefinition['links']>[number],
+        ],
+      }),
+    ).toThrow(CalculatorDefinitionError);
   });
 });

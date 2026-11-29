@@ -28,6 +28,7 @@ import type {
   CalcValue,
   CalculatorConfig,
   CalculatorDefinition,
+  CalculatorSnapshot,
   ConfigFieldDefinition,
   ConfigValue,
   NumberVariableDefinition,
@@ -62,6 +63,9 @@ import {
   validateVariableList,
 } from './validate.js';
 
+/** Re-exported so callers can keep importing snapshots from runtime. */
+export type { CalculatorSnapshot } from './types.js';
+
 /** Refinement rounds allowed before the runtime reports a cycle. */
 export const MAX_REFINEMENT_ROUNDS = 5;
 
@@ -78,12 +82,6 @@ export interface ValueUpdateResult {
 export interface TableChoice {
   readonly key: string;
   readonly label: string;
-}
-
-/** Everything needed to restore a calculator exactly. */
-export interface CalculatorSnapshot {
-  readonly state: CalcState;
-  readonly units: Record<string, UnitSymbol>;
 }
 
 /** Called after every state or display-unit change. */
@@ -813,6 +811,26 @@ export class CalculatorRuntime {
     }
   }
 
+  /**
+   * Applies a partial bookmark-shaped snapshot. Missing fields are cleared,
+   * computed fields are recomputed, and unknown fields are rejected. This is
+   * the state-restoration path used when a link opens a fresh calculator view.
+   */
+  applySnapshot(snapshot: Readonly<CalculatorSnapshot>): void {
+    for (const name of Object.keys(snapshot.state)) {
+      if (!this.variablesByName.has(name)) {
+        throw new StateLoadError(`Saved state has unknown variable "${name}".`);
+      }
+    }
+    const state: CalcState = {};
+    for (const variable of this.variableList) {
+      state[variable.name] = Object.hasOwn(snapshot.state, variable.name)
+        ? (snapshot.state[variable.name] ?? null)
+        : null;
+    }
+    this.loadState(state, snapshot.units, { includeDerived: false });
+  }
+
   /** Cancels the in-flight `computeState` run, if any. */
   cancelComputeState(): void {
     this.autoComputeTimer = null;
@@ -964,7 +982,8 @@ export class CalculatorRuntime {
       Object.entries(this.values)
         .filter(
           ([name, value]) =>
-            value !== null && (includeDerived || this.isEditable(name)) &&
+            value !== null &&
+            (includeDerived || this.isEditable(name)) &&
             !this.isTableDerived(name),
         )
         .map(([name]) => name),
@@ -1472,7 +1491,8 @@ export class CalculatorRuntime {
           continue;
         }
 
-        const binding = this.tableFields.get(name) || this.selectFields.get(name);
+        const binding =
+          this.tableFields.get(name) || this.selectFields.get(name);
         if (binding === undefined) {
           continue;
         }
@@ -1761,8 +1781,7 @@ export class CalculatorRuntime {
       return variable.input !== false;
     }
     // Standalone select: check for referencing fields first.
-    const referencingFields =
-      this.tableFieldsBySelect.get(variable.name) ?? [];
+    const referencingFields = this.tableFieldsBySelect.get(variable.name) ?? [];
     if (referencingFields.length > 0) {
       // Driven by referencing fields. Try to derive when at least one has
       // a finite value; leave current value alone when none do.
@@ -2355,10 +2374,7 @@ export class CalculatorRuntime {
       conflicting.length === 1
         ? 'does not match the other values.'
         : 'cannot all hold at once.';
-    this.addError(
-      `${subject} ${verdict} ` +
-        'Press Calculate on a value.',
-    );
+    this.addError(`${subject} ${verdict} ` + 'Press Calculate on a value.');
   }
 
   private valueDisagrees(
@@ -2422,17 +2438,16 @@ export class CalculatorRuntime {
     if (isUnchanged(result) || isMissing(result)) {
       return false;
     }
-   
+
     if (typeof result !== 'number' || !Number.isFinite(result)) {
-      return false
+      return false;
     }
 
-      const threshold = variable.settlingThreshold;
+    const threshold = variable.settlingThreshold;
 
-    
-        return typeof current !== 'number' || !nearlyEqual(current, result, threshold);
-
-    
+    return (
+      typeof current !== 'number' || !nearlyEqual(current, result, threshold)
+    );
   }
 
   private runValidators(): void {

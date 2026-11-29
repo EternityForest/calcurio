@@ -1,115 +1,179 @@
 import { missing } from '../../framework/missing.js';
-import type { CalcState, CalculatorDefinition } from '../../framework/types.js';
+import type {
+  CalcState,
+  CalculatorConfig,
+  CalculatorDefinition,
+  CalculatorLinkAction,
+  CalculatorLinkContext,
+  VariableDefinition,
+} from '../../framework/types.js';
+import {
+  dividerResistorCount,
+  finiteStateNumber,
+  outputName,
+  pickUnits,
+  ratioName,
+  resistorName,
+  resistorSelectName,
+  stateStringOrNull,
+  MAX_DIVIDER_RESISTORS,
+  MIN_DIVIDER_RESISTORS,
+} from './voltage-divider-common.js';
 
-function valueOf(state: Readonly<CalcState>, name: string): number | null {
-  const value = state[name];
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+/** Builds the variable list for an N-resistor series divider. */
+function buildVariables(
+  config: CalculatorConfig,
+): readonly VariableDefinition[] {
+  const count = dividerResistorCount(config);
+  const vars: VariableDefinition[] = [];
+
+  vars.push({
+    name: 'vin',
+    label: 'Input voltage',
+    unit: 'V',
+    description: 'Voltage across the whole divider.',
+  });
+
+  // Resistors R1 … RN with E-series selectors and arbitrary typed values.
+  for (let index = 1; index <= count; index += 1) {
+    const resistor = resistorName(index);
+    const select = resistorSelectName(index);
+    vars.push({
+      name: select,
+      label: `R${index} (E-series)`,
+      table: 'e-series-resistors',
+      description:
+        `Pick a preferred value for R${index}, or type ` +
+        `${resistor} directly below to match one.`,
+    });
+    vars.push({
+      name: resistor,
+      label: `R${index}`,
+      unit: 'ohm',
+      tableSelect: select,
+      tableField: 'value',
+      description: `Resistance ${index} in the divider chain.`,
+    });
+  }
+
+  // Output voltages at each tap, measured to ground.
+  for (let index = 1; index < count; index += 1) {
+    const output = outputName(index);
+    vars.push({
+      name: output,
+      label: `Output ${index} voltage`,
+      unit: 'V',
+      description:
+        `Voltage at the tap between R${index} and ` + `R${index + 1}.`,
+      computable: (state: Readonly<CalcState>) => {
+        const vin = finiteStateNumber(state, 'vin');
+        if (vin === null) {
+          return missing(['vin']);
+        }
+        let total = 0;
+        let below = 0;
+        for (let resistor = 1; resistor <= count; resistor += 1) {
+          const value = finiteStateNumber(state, resistorName(resistor));
+          if (value === null) {
+            return missing([resistorName(resistor)]);
+          }
+          total += value;
+          if (resistor > index) {
+            below += value;
+          }
+        }
+        if (total === 0) {
+          return missing([]);
+        }
+        return (vin * below) / total;
+      },
+    });
+  }
+
+  // Divider ratios at each tap.
+  for (let index = 1; index < count; index += 1) {
+    const output = outputName(index);
+    vars.push({
+      name: ratioName(index),
+      label: `Divider ratio ${index}`,
+      unit: '1',
+      editable: false,
+      description:
+        `Fraction of the input voltage appearing at output ` + `${index}.`,
+      computable: (state: Readonly<CalcState>) => {
+        const value = finiteStateNumber(state, output);
+        const vin = finiteStateNumber(state, 'vin');
+        if (value === null || vin === null || vin === 0) {
+          return missing([
+            ...(value === null ? [output] : []),
+            ...(vin === null || vin === 0 ? ['vin'] : []),
+          ]);
+        }
+        return value / vin;
+      },
+    });
+  }
+
+  return vars;
+}
+
+/** Opens the designer seeded with the current input and tap voltages. */
+function designFromCurrentDivider(
+  context: CalculatorLinkContext,
+): CalculatorLinkAction {
+  const count = dividerResistorCount(context.config);
+  const state: CalcState = {
+    r1Select: stateStringOrNull(context.state, 'r1Select'),
+    r1: finiteStateNumber(context.state, 'r1'),
+    vin: finiteStateNumber(context.state, 'vin'),
+  };
+  const unitNames = ['vin', 'r1'];
+  for (let index = 1; index < count; index += 1) {
+    const output = outputName(index);
+    state[output] = finiteStateNumber(context.state, output);
+    unitNames.push(output);
+  }
+  return {
+    kind: 'openCalculator',
+    categoryId: 'electrical',
+    calculatorId: 'voltage-divider-designer',
+    config: { nResistors: count },
+    bookmark: {
+      state,
+      units: pickUnits(unitNames, context.units),
+    },
+  };
 }
 
 /**
- * Resistor divider. Each resistor can be typed directly or chosen from the
- * E-series tables; the output voltage and the divider ratio follow from the
- * input voltage, the two resistances, and the current the load draws from the
- * output node. The ratio is derived only.
+ * Resistor divider with N resistors. Each resistor can be typed directly or
+ * chosen from the E-series tables. The output voltages at each tap point
+ * follow from the input voltage and the resistor chain.
  */
 export const voltageDivider: CalculatorDefinition = {
   id: 'voltage-divider',
   title: 'Voltage divider',
   description:
-    'Two-resistor divider. Type each resistance or pick one from the ' +
-    'E-series tables, set the input voltage, and set the load current to ' +
-    'read the loaded output voltage and the divider ratio.',
-  variables: [
+    'Multi-resistor divider. Set the number of resistors, choose or type ' +
+    'each resistance from the E-series tables, and set the input voltage ' +
+    'to read the output voltages and divider ratios at each tap.',
+  config: [
     {
-      name: 'r1Select',
-      label: 'R1 (E-series)',
-      table: 'e-series-resistors',
-      description:
-        'Pick a preferred value, or type R1 directly below to match one.',
+      name: 'nResistors',
+      label: 'Number of resistors',
+      kind: 'number',
+      min: MIN_DIVIDER_RESISTORS,
+      max: MAX_DIVIDER_RESISTORS,
+      default: MIN_DIVIDER_RESISTORS,
+      description: 'How many resistors in the chain.',
     },
+  ],
+  variables: buildVariables({}),
+  buildVariables,
+  links: [
     {
-      name: 'r1',
-      label: 'R1',
-      unit: 'ohm',
-      tableSelect: 'r1Select',
-      tableField: 'value',
-      description: 'Resistance from the input to the output node.',
-    },
-    {
-      name: 'r2Select',
-      label: 'R2 (E-series)',
-      table: 'e-series-resistors',
-      description:
-        'Pick a preferred value, or type R2 directly below to match one.',
-    },
-    {
-      name: 'r2',
-      label: 'R2',
-      unit: 'ohm',
-      tableSelect: 'r2Select',
-      tableField: 'value',
-      description: 'Resistance from the output node to ground.',
-    },
-    {
-      name: 'vin',
-      label: 'Input voltage',
-      unit: 'V',
-      description: 'Voltage across the whole divider.',
-    },
-    {
-      name: 'loadCurrent',
-      label: 'Load current',
-      unit: 'A',
-      defaultDisplayUnit: 'uA',
-      default: 0,
-      description:
-        'Current drawn from the output node. Zero gives the unloaded ' +
-        'voltage.',
-    },
-    {
-      name: 'vout',
-      label: 'Output voltage',
-      unit: 'V',
-      description: 'Voltage across R2 with the load current drawn.',
-      computable: (state) => {
-        const vin = valueOf(state, 'vin');
-        const r1 = valueOf(state, 'r1');
-        const r2 = valueOf(state, 'r2');
-        const load = valueOf(state, 'loadCurrent');
-        if (vin === null || r1 === null || r2 === null || load === null) {
-          return missing([
-            ...(vin === null ? ['vin'] : []),
-            ...(r1 === null ? ['r1'] : []),
-            ...(r2 === null ? ['r2'] : []),
-            ...(load === null ? ['loadCurrent'] : []),
-          ]);
-        }
-        if (r1 + r2 === 0) {
-          return missing([]);
-        }
-        return (vin * r2 - load * r1 * r2) / (r1 + r2);
-      },
-    },
-    {
-      name: 'ratio',
-      label: 'Divider ratio',
-      unit: '1',
-      editable: false,
-      description: 'Fraction of the input voltage that appears across R2.',
-      computable: (state) => {
-        const r1 = valueOf(state, 'r1');
-        const r2 = valueOf(state, 'r2');
-        if (r1 === null || r2 === null) {
-          return missing([
-            ...(r1 === null ? ['r1'] : []),
-            ...(r2 === null ? ['r2'] : []),
-          ]);
-        }
-        if (r1 + r2 === 0) {
-          return missing([]);
-        }
-        return r2 / (r1 + r2);
-      },
+      label: 'Design from output voltages',
+      createAction: designFromCurrentDivider,
     },
   ],
   testCases: [
@@ -119,9 +183,8 @@ export const voltageDivider: CalculatorDefinition = {
       r2Select: '2.2k',
       r2: 2200,
       vin: 12,
-      loadCurrent: 0,
-      vout: 8.25,
-      ratio: 0.6875,
+      vout_1: 8.25,
+      ratio_1: 0.6875,
     },
     {
       r1Select: '4.7k',
@@ -129,9 +192,8 @@ export const voltageDivider: CalculatorDefinition = {
       r2Select: '4.7k',
       r2: 4700,
       vin: 5,
-      loadCurrent: 0,
-      vout: 2.5,
-      ratio: 0.5,
+      vout_1: 2.5,
+      ratio_1: 0.5,
     },
     {
       r1Select: '330',
@@ -139,19 +201,8 @@ export const voltageDivider: CalculatorDefinition = {
       r2Select: '470',
       r2: 470,
       vin: 3.3,
-      loadCurrent: 0,
-      vout: 1.93875,
-      ratio: 0.5875,
-    },
-    {
-      r1Select: '1k',
-      r1: 1000,
-      r2Select: '2.2k',
-      r2: 2200,
-      vin: 12,
-      loadCurrent: 0.001,
-      vout: 7.5625,
-      ratio: 0.6875,
+      vout_1: 1.93875,
+      ratio_1: 0.5875,
     },
   ],
 };

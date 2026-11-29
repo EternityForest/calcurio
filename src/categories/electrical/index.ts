@@ -24,6 +24,7 @@ import { ohmsLaw } from './ohms-law.js';
 import { pcbTraceResistance } from './pcb-trace-resistance.js';
 import { resistorParallel } from './resistor-parallel.js';
 import { voltageDivider } from './voltage-divider.js';
+import { voltageDividerDesigner } from './voltage-divider-designer.js';
 import { wireGaugeTable } from './wire-gauge.js';
 import { wireMetalsTable } from './wire-metals.js';
 import { wireResistance } from './wire-resistance.js';
@@ -42,6 +43,7 @@ export const tables: readonly TableSource[] = [
 export const calculators: readonly CalculatorDefinition[] = [
   ohmsLaw,
   voltageDivider,
+  voltageDividerDesigner,
   resistorParallel,
   capacitorParallel,
   pcbTraceResistance,

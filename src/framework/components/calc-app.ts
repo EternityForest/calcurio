@@ -11,7 +11,10 @@ import { errorMessage } from '../errors.js';
 import { CalculatorRuntime } from '../runtime.js';
 import { TableRowStore, applyTableRows } from '../table-rows.js';
 import type {
+  CalculatorConfig,
   CalculatorDefinition,
+  CalculatorLinkAction,
+  CalculatorSnapshot,
   CategoryManifest,
   TableDefinition,
   TableResolver,
@@ -25,14 +28,27 @@ interface CachedRuntime {
   readonly runtime: CalculatorRuntime;
 }
 
+/** One calculator view on the navigation stack. */
+interface CalculatorRoute {
+  readonly kind: 'calculator';
+  readonly categoryId: string;
+  readonly calculatorId: string;
+  /** Target settings to apply when this view is first rendered. */
+  readonly initialConfig?: CalculatorConfig;
+  /** Bookmark-shaped state and units to apply on first render. */
+  readonly initialBookmark?: CalculatorSnapshot;
+}
+
+/** Seed values accepted when opening a calculator view. */
+interface CalculatorRouteInitial {
+  initialConfig?: CalculatorConfig;
+  initialBookmark?: CalculatorSnapshot;
+}
+
 type View =
   | { readonly kind: 'categories' }
   | { readonly kind: 'category'; readonly categoryId: string }
-  | {
-      readonly kind: 'calculator';
-      readonly categoryId: string;
-      readonly calculatorId: string;
-    }
+  | CalculatorRoute
   | {
       readonly kind: 'table';
       readonly categoryId: string;
@@ -44,8 +60,8 @@ function parseHash(hash: string): View | null {
   if (hash.startsWith('#')) hash = hash.slice(1);
   if (hash === '' || hash === '/') return { kind: 'categories' };
 
-  if(hash.startsWith("/")) {
-    hash= hash.slice(1);
+  if (hash.startsWith('/')) {
+    hash = hash.slice(1);
   }
   const parts = hash.split('/');
   if (parts.length < 2) return null;
@@ -54,12 +70,20 @@ function parseHash(hash: string): View | null {
       return { kind: 'category', categoryId: parts[1] ?? '' };
     case 'calculator':
       if (parts.length >= 3) {
-        return { kind: 'calculator', categoryId: parts[1] ?? '', calculatorId: parts[2] ?? '' };
+        return {
+          kind: 'calculator',
+          categoryId: parts[1] ?? '',
+          calculatorId: parts[2] ?? '',
+        };
       }
       return null;
     case 'table':
       if (parts.length >= 3) {
-        return { kind: 'table', categoryId: parts[1] ?? '', tableId: parts[2] ?? '' };
+        return {
+          kind: 'table',
+          categoryId: parts[1] ?? '',
+          tableId: parts[2] ?? '',
+        };
       }
       return null;
     default:
@@ -101,6 +125,8 @@ export class CalcApp extends LitElement {
   private tableRowStore: TableRowStore | null = null;
   private bookmarksInitialized = false;
   private readonly runtimes = new Map<string, CachedRuntime>();
+  /** Views whose one-time initial config/state has already been applied. */
+  private readonly initializedViews = new WeakSet<View>();
   private popStateHandler: (() => void) | null = null;
   private pendingCategoryId: string | null = null;
   private view: View = { kind: 'categories' };
@@ -139,19 +165,33 @@ export class CalcApp extends LitElement {
       this.history.push(initialView ?? { kind: 'categories' });
       this.view = this.history[0]!;
     }
-    // Listen for browser back/forward buttons.
+    // Sync with browser navigation, including calculator-to-calculator views.
     this.popStateHandler = () => {
       const newView = parseHash(window.location.hash);
-      if (newView !== null && newView.kind !== this.view.kind) {
-        // Browser navigated — pop our stack by one level to match,
-        // then sync the URL. This mirrors the toolbar back button behavior.
-        if (this.history.length > 1) {
-          this.history.pop();
-        }
-        this.view = this.history[this.history.length - 1]!;
-        window.location.hash = viewToHash(this.view);
-        this.requestUpdate();
+      if (newView === null) {
+        return;
       }
+      const targetKey = viewToHash(newView);
+      if (targetKey === viewToHash(this.view)) {
+        return;
+      }
+      let foundIndex = -1;
+      for (let index = this.history.length - 1; index >= 0; index -= 1) {
+        const candidate = this.history[index];
+        if (candidate !== undefined && viewToHash(candidate) === targetKey) {
+          foundIndex = index;
+          break;
+        }
+      }
+      if (foundIndex >= 0) {
+        this.history.length = foundIndex + 1;
+        this.view = this.history[foundIndex]!;
+      } else {
+        this.history.push(newView);
+        this.view = newView;
+      }
+      window.location.hash = targetKey;
+      this.requestUpdate();
     };
     window.addEventListener('popstate', this.popStateHandler);
   }
@@ -224,11 +264,7 @@ export class CalcApp extends LitElement {
       case 'category':
         return this.renderCategory(app, this.view.categoryId);
       case 'calculator':
-        return this.renderCalculator(
-          app,
-          this.view.categoryId,
-          this.view.calculatorId,
-        );
+        return this.renderCalculator(app, this.view);
       case 'table':
         return this.renderTable(app, this.view.categoryId, this.view.tableId);
     }
@@ -257,9 +293,16 @@ export class CalcApp extends LitElement {
 
     return html`
       <p class="help">
-      <span class="warning">This is a new project made with LLM assistance in the proof of concept stage, do your own diligence before trusting accuracy.</span>
+        <span class="warning"
+          >This is a new project made with LLM assistance in the proof of
+          concept stage, do your own diligence before trusting accuracy.</span
+        >
       </p>
-      <p><a href="https://github.com/EternityForest/calcurio">Source Code under MIT License</a></p>
+      <p>
+        <a href="https://github.com/EternityForest/calcurio"
+          >Source Code under MIT License</a
+        >
+      </p>
       <div class="calc-tiles">${tiles}</div>
     `;
   }
@@ -397,9 +440,9 @@ export class CalcApp extends LitElement {
 
   private renderCalculator(
     app: CalculatorApp<CategoryManifest>,
-    categoryId: string,
-    calculatorId: string,
+    view: CalculatorRoute,
   ): TemplateResult {
+    const { categoryId, calculatorId } = view;
     const handle = app.categories[categoryId];
     const registered = handle?.get(calculatorId);
     if (handle === undefined || registered === undefined) {
@@ -411,8 +454,15 @@ export class CalcApp extends LitElement {
     let runtime: CalculatorRuntime;
     try {
       runtime = this.runtimeFor(handle, registered);
+      if (!this.initializedViews.has(view)) {
+        this.applyInitialConfig(runtime, view.initialConfig);
+        if (view.initialBookmark !== undefined) {
+          runtime.applySnapshot(view.initialBookmark);
+        }
+        this.initializedViews.add(view);
+      }
     } catch (error) {
-      console.error(error)
+      console.error(error);
       return html`
         <p class="alert danger calc-errors" role="alert">
           ${registered.definition.title} could not be loaded:
@@ -426,8 +476,26 @@ export class CalcApp extends LitElement {
         .runtime=${runtime}
         .globalId=${registered.globalId}
         .bookmarks=${this.bookmarkStore}
+        .onNavigate=${this.handleNavigate}
       ></calc-calculator>
     `;
+  }
+
+  /** Applies target config before state and rejects unknown setting names. */
+  private applyInitialConfig(
+    runtime: CalculatorRuntime,
+    config: CalculatorConfig | undefined,
+  ): void {
+    if (config === undefined || Object.keys(config).length === 0) {
+      return;
+    }
+    const fields = new Set(runtime.configFields.map((field) => field.name));
+    for (const name of Object.keys(config)) {
+      if (!fields.has(name)) {
+        throw new Error(`Unknown calculator setting "${name}".`);
+      }
+    }
+    runtime.setConfig(config);
   }
 
   private renderTable(
@@ -544,15 +612,40 @@ export class CalcApp extends LitElement {
     void this.loadCategory(categoryId);
   }
 
-  private openCalculator(categoryId: string, calculatorId: string): void {
-    this.pushView({ kind: 'calculator', categoryId, calculatorId });
-    this.requestUpdate();
+  private openCalculator(
+    categoryId: string,
+    calculatorId: string,
+    initial: CalculatorRouteInitial = {},
+  ): void {
+    const view: CalculatorRoute = {
+      kind: 'calculator',
+      categoryId,
+      calculatorId,
+      ...(initial.initialConfig === undefined
+        ? {}
+        : { initialConfig: initial.initialConfig }),
+      ...(initial.initialBookmark === undefined
+        ? {}
+        : { initialBookmark: initial.initialBookmark }),
+    };
+    this.pushView(view);
   }
 
   private openTable(categoryId: string, tableId: string): void {
     this.pushView({ kind: 'table', categoryId, tableId });
     this.requestUpdate();
   }
+
+  /** Handles navigation from a calculator link button. */
+  private readonly handleNavigate = (action: CalculatorLinkAction): void => {
+    const initial: CalculatorRouteInitial = {
+      initialBookmark: action.bookmark,
+    };
+    if (action.config !== undefined) {
+      initial.initialConfig = action.config;
+    }
+    this.openCalculator(action.categoryId, action.calculatorId, initial);
+  };
 
   private async loadCategory(categoryId: string): Promise<void> {
     if (this.app === undefined) {
@@ -574,7 +667,7 @@ export class CalcApp extends LitElement {
       await handle.load();
     } catch (error) {
       this.loadError = `Could not load ${handle.title}: ${errorMessage(error)}`;
-      console.error(error)
+      console.error(error);
     } finally {
       if (this.loadingCategoryId === categoryId) {
         this.loadingCategoryId = null;

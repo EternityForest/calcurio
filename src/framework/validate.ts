@@ -58,6 +58,7 @@ export function validateCalculatorDefinition(
 
   problems.push(...variableProblems(definition.variables));
   problems.push(...configProblems(definition));
+  problems.push(...linkProblems(definition));
 
   if (definition.computeState !== undefined) {
     if (typeof definition.computeState !== 'function') {
@@ -162,10 +163,9 @@ function variableProblems(variables: readonly VariableDefinition[]): string[] {
         solvableCount += 1;
       }
 
-      if(isNumberVariable(variable)){
+      if (isNumberVariable(variable)) {
         validateNumberVariable(where, variable, problems);
-      }
-      else{
+      } else {
         validateTextVariable(where, variable, problems);
       }
     }
@@ -207,7 +207,6 @@ function variableProblems(variables: readonly VariableDefinition[]): string[] {
       problems,
     );
   }
-
 
   return problems;
 }
@@ -432,6 +431,40 @@ function validateConfigField(
           `"${String((field as { kind: unknown }).kind)}".`,
       );
   }
+}
+
+/** Validates static parts of calculator link definitions. */
+function linkProblems(definition: CalculatorDefinition): string[] {
+  const problems: string[] = [];
+  const rawLinks: unknown = definition.links;
+  if (rawLinks === undefined) {
+    return problems;
+  }
+  if (!Array.isArray(rawLinks)) {
+    return ['links must be an array.'];
+  }
+  const links = rawLinks as readonly unknown[];
+  for (const [index, rawLink] of links.entries()) {
+    const where = `link ${index + 1}`;
+    if (!isLinkRecord(rawLink)) {
+      problems.push(`${where}: must be an object.`);
+      continue;
+    }
+    const label: unknown = rawLink['label'];
+    const createAction: unknown = rawLink['createAction'];
+    if (typeof label !== 'string' || label.trim() === '') {
+      problems.push(`${where}: label must not be empty.`);
+    }
+    if (typeof createAction !== 'function') {
+      problems.push(`${where}: createAction must be a function.`);
+    }
+  }
+  return problems;
+}
+
+/** True when an unknown link value has object-shaped fields. */
+function isLinkRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Validates one test case against the variables it must cover. */
@@ -725,15 +758,14 @@ function validateEquivalent(
       continue;
     }
 
-
     if (typeof convert !== 'function') {
       problems.push(
         `${where}: equivalent["${targetName}"] must be a function.`,
       );
       continue;
-    }    
-    
-    if (isTableSelectVariable(target) ) {
+    }
+
+    if (isTableSelectVariable(target)) {
       continue;
     }
 

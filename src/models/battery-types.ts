@@ -256,6 +256,7 @@ export function stateOfChargeAt(
   type: BatteryType,
   cellVoltage: number,
   temperature: number,
+  clamp=true
 ): number | null {
   if (type.voltage === null) {
     return null;
@@ -266,5 +267,7 @@ export function stateOfChargeAt(
     [null, temperature],
     [null, REFERENCE_TEMPERATURE],
     cellVoltage,
+    20,
+    clamp
   );
 }

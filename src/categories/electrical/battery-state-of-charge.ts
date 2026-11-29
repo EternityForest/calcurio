@@ -20,7 +20,6 @@ function valueOf(state: Readonly<CalcState>, name: string): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-
 export const batteryStateOfCharge: CalculatorDefinition = {
   id: 'battery-state-of-charge',
   title: 'Battery state of charge',
@@ -91,6 +90,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       name: 'soc',
       label: 'State of charge',
       unit: 'percent',
+      settlingThreshold: 0.0001,
       description: 'Charge remaining, from 0 to 100 percent.',
       validate: (state) => {
         const soc = valueOf(state, 'soc');
@@ -111,44 +111,20 @@ export const batteryStateOfCharge: CalculatorDefinition = {
           valueOf(state, 'temperature') ?? REFERENCE_TEMPERATURE;
         const cells = valueOf(state, 'cells');
         const packVoltage = valueOf(state, 'packVoltage');
-          const needs: string[] = [];
-          if (packVoltage === null) {
-            needs.push('packVoltage');
-          }
-          if (cells === null) {
-            needs.push('cells');
-          }
-          if(needs.length>0){
+        const needs: string[] = [];
+        if (packVoltage === null) {
+          needs.push('packVoltage');
+        }
+        if (cells === null) {
+          needs.push('cells');
+        }
+        if (needs.length > 0) {
           return missing(needs);
-          }
-        const volts = packVoltage!/cells!;
+        }
+        const volts = packVoltage! / cells!;
 
         const result = stateOfChargeAt(type, volts, temperature);
         return result === null ? missing([]) : result;
-      },
-    },
-    {
-      name: 'cellVoltage',
-      label: 'Cell voltage',
-      unit: 'V',
-      defaultDisplayUnit: 'mV',
-      description: 'Resting voltage of one cell.',
-      editable: false,
-      computable: (state) => {
-          const cells = valueOf(state, 'cells');
-        const packVoltage = valueOf(state, 'packVoltage');
-          const needs: string[] = [];
-          if (packVoltage === null) {
-            needs.push('packVoltage');
-          }
-          if (cells === null) {
-            needs.push('cells');
-          }
-          if(needs.length>0){
-          return missing(needs);
-          }
-        const volts = packVoltage!/cells!;
-        return volts;
       },
     },
     {
@@ -156,6 +132,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       label: 'Pack voltage',
       unit: 'V',
       defaultDisplayUnit: 'V',
+      settlingThreshold: 0.0001,
       description: 'Resting voltage of the whole pack.',
       validate: (state) => {
         const voltage = valueOf(state, 'packVoltage');
@@ -179,7 +156,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
         }
         const soc = valueOf(state, 'soc');
         if (soc === null) {
-          return missing(['cellVoltage', 'soc']);
+          return missing(['soc']);
         }
         const temperature =
           valueOf(state, 'temperature') ?? REFERENCE_TEMPERATURE;
@@ -197,7 +174,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 3,
       maxCurrent: 10,
       soc: 50,
-      cellVoltage: 3.7,
       packVoltage: 3.7,
     },
     {
@@ -208,7 +184,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 100,
       maxCurrent: 100,
       soc: 100,
-      cellVoltage: 3.45,
       packVoltage: 13.8,
     },
     {
@@ -219,7 +194,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 0.5,
       maxCurrent: 0.025,
       soc: 0,
-      cellVoltage: 0.9,
       packVoltage: 5.4,
     },
     {
@@ -230,7 +204,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 0.225,
       maxCurrent: 0.003,
       soc: 75,
-      cellVoltage: 3.1,
       packVoltage: 3.1,
     },
     {
@@ -241,7 +214,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 50,
       maxCurrent: 300,
       soc: 50,
-      cellVoltage: 2.039,
       packVoltage: 12.234,
     },
     {
@@ -252,7 +224,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 2.5,
       maxCurrent: 0.5,
       soc: 25,
-      cellVoltage: 1.2605,
       packVoltage: 1.2605,
     },
     {
@@ -263,7 +234,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       capacity: 1,
       maxCurrent: 0.3,
       soc: 100,
-      cellVoltage: 1.6,
       packVoltage: 1.6,
     },
   ],

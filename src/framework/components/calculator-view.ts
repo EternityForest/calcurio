@@ -202,11 +202,12 @@ export class CalculatorView extends LitElement {
       description: variable.description ?? '',
       editable: runtime.isEditable(name) && !output,
       computable:
+        runtime.isEditable(name) &&
         runtime.isComputable(name) &&
         !runMode &&
         !runtime.isWired(name) &&
         !('tableSelect' in variable && variable?.tableSelect),
-      pinned: runtime.isPinned(name),
+      pinned: runtime.isPinned(name) && runtime.isEditable(name),
       issues: runtime.issuesFor(name).map((issue) => issue.message),
       highlight: source !== null,
     };

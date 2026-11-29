@@ -215,6 +215,64 @@ describe('CalculatorView', () => {
     );
     expect(input?.value).toBe('1');
   });
+
+  it('hides Calculate button for non-editable computable variables', async () => {
+    const definition: CalculatorDefinition = {
+      id: 'readonly-computable',
+      title: 'Read only computable',
+      variables: [
+        { name: 'input', label: 'Input', unit: 'V' },
+        {
+          name: 'output',
+          label: 'Output',
+          unit: 'V',
+          editable: false,
+          computable: (state) =>
+            state['input'] === null ? missing(['input']) : (state['input'] as number) * 2,
+        },
+      ],
+    };
+    const runtime = new CalculatorRuntime(definition);
+    const view = await mount(runtime, null);
+    expect(view.querySelector('[data-testid="calculate-output"]')).toBeNull();
+  });
+
+  it('hides pinned badge for non-editable variables', async () => {
+    // Chain: 'a' -> 'b' -> 'output' where 'output' is editable:false.
+    // After setting 'a', both 'b' and 'output' get computed.
+    // Calculating 'b' will pin 'output' (non-null value, not being calculated).
+    const definition: CalculatorDefinition = {
+      id: 'readonly-pinned',
+      title: 'Read only pinned',
+      variables: [
+        { name: 'a', label: 'A', unit: 'V' },
+        {
+          name: 'b',
+          label: 'B',
+          unit: 'V',
+          computable: (state) =>
+            state['a'] === null ? missing(['a']) : (state['a'] as number) * 2,
+        },
+        {
+          name: 'output',
+          label: 'Output',
+          unit: 'V',
+          editable: false,
+          computable: (state) =>
+            state['b'] === null ? missing(['b']) : (state['b'] as number) + 1,
+        },
+      ],
+    };
+    const runtime = new CalculatorRuntime(definition);
+    // Set 'a', which triggers auto-compute of 'b' then 'output'.
+    runtime.setDisplayText('a', '5');
+    // Now calculate 'b' to pin 'output' (non-null, not being calculated).
+    runtime.calculate('b');
+    expect(runtime.isPinned('output')).toBe(true);
+    const view = await mount(runtime, null);
+    // The pinned badge should NOT show for non-editable variables
+    expect(view.textContent).not.toContain('Held fixed by the user');
+  });
 });
 
 function computeStateDefinition(

@@ -2301,7 +2301,7 @@ if(parentKey==null){
         : 'cannot all hold at once.';
     this.addError(
       `${subject} ${verdict} ` +
-        'Press Calculate on the value you trust to solve for the rest.',
+        'Press Calculate on a value.',
     );
   }
 
@@ -2366,8 +2366,16 @@ if(parentKey==null){
     if (isUnchanged(result) || isMissing(result)) {
       return false;
     }
-    if (typeof result !== 'number' || !Number.isFinite(result)) {
-      return false;
+   
+
+    if(isNumberVariable(variable)){
+      const threshold = variable.settlingThreshold;
+    if (!Number.isFinite(result)) {
+          return false;
+        }
+    
+        return typeof current !== 'number' || !nearlyEqual(current, result, threshold);
+
     }
     return typeof current !== 'number' || !nearlyEqual(current, result);
   }

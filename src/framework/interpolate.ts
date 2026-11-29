@@ -305,6 +305,7 @@ export function invertLookup(
   standards: readonly (number | null)[],
   target: number,
   iterations = 40,
+  clamp=true
 ): number | null {
   if (cell.points.length === 0 || !Number.isFinite(target)) {
     return null;
@@ -364,13 +365,17 @@ export function invertLookup(
     return null;
   }
 
-  // Outside the sampled range the nearer end is the best available fit.
+  // Outside the sampled range
   const smallest = Math.min(lowValue, highValue);
   const largest = Math.max(lowValue, highValue);
   if (target <= smallest) {
+
+    if(!clamp){return null};
     return lowValue <= highValue ? low : high;
   }
   if (target >= largest) {
+       if(!clamp){return null};
+
     return lowValue >= highValue ? low : high;
   }
 

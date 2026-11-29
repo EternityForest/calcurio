@@ -93,6 +93,11 @@ export interface NumberVariableDefinition extends VariableBase {
    * even when it is not listed. Defaults to every unit of the same kind.
    */
   readonly unitOptions?: readonly UnitSymbol[];
+
+  /* How closely the calculated value must agree
+   with the currrent value to consider it the same */
+   
+  readonly settlingThreshold?: number;
   /**
    * Computes the value from the state, or returns `missing([...])` when the
    * inputs it needs are not available. Returns `unchanged()` to leave the

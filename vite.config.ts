@@ -5,6 +5,9 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // So categories don't reference old content addressible main file
+    // version
+    chunkImportMap: true,
     rolldownOptions: {
       output: {
         // Keep image filenames stable. Guidebooks reference images by their

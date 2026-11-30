@@ -729,7 +729,9 @@ export class CalcApp extends LitElement {
     } catch (error) {
       this.loadError =
         `Could not load ${handle.title}: ${errorMessage(error)}` +
-        ' Try refreshing the page.';
+        ' Try refreshing the page.'+
+        'If you are offline, this error usually means '+
+        'you have not visited and downloaded this category.';
       console.error(error);
     } finally {
       if (this.loadingCategoryId === categoryId) {

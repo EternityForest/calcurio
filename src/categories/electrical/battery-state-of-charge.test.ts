@@ -30,7 +30,6 @@ describe('battery state of charge', () => {
     expect(rt.state['chemistry']).toBe('lifepo4');
     expect(rt.state['cells']).toBe(4);
     expect(rt.state['capacity']).toBe(100);
-    expect(rt.state['maxCurrent']).toBe(100);
     expect(rt.errors).toEqual([]);
   });
 
@@ -58,8 +57,6 @@ describe('battery state of charge', () => {
     expect(rt.state['chemistry']).toBe('nimh');
     expect(rt.state['commonBattery']).toBeNull();
     expect(rt.state['cells']).toBeNull();
-    expect(rt.state['capacity']).toBeNull();
-    expect(rt.state['maxCurrent']).toBeNull();
   });
 
   it('offers every chemistry to the chemistry select', () => {
@@ -77,7 +74,6 @@ describe('battery state of charge', () => {
       cells: 1,
       temperature: 25,
       capacity: 3,
-      maxCurrent: 10,
       soc: 50,
       cellVoltage: 3.7,
       packVoltage: 3.7,

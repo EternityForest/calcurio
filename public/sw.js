@@ -2,11 +2,15 @@
  * Calcurio service worker.
  *
  * Deliberately small: it is a thin pass-through that lets the browser do its
- * normal thing, adding only (a) an offline-capable app shell and (b) a single
- * runtime cache capped at the most recent MAX_ENTRIES responses. Navigations
- * are network-first so a deploy is picked up immediately; hashed build assets
- * are cache-first because their names change whenever their content does.
+ * normal thing, adding only (a) an offline-capable app shell, (b) a single
+ * runtime cache capped at the most recent MAX_ENTRIES responses, and (c) a
+ * `<name>-__latest__.js` alias resolved from the cache. Navigations are
+ * network-first so a deploy is picked up immediately; hashed build assets are
+ * cache-first because their names change whenever their content does.
  * Guidebook markdown is also network-first because its filename stays stable.
+ * The `__latest__` alias never exists on the server and is never fetched: the
+ * app only asks for it after a hashed category chunk failed to load, so it is
+ * answered from whatever the cache already holds (or not at all).
  *
  * The file is written to the site root (not bundled) so its scope covers the
  * whole app, including a GitHub Pages project sub-path.
@@ -116,6 +120,61 @@ async function guidebookResponse(request) {
   }
 }
 
+/** Marker suffix used by the app to ask for a category chunk by name only. */
+const LATEST_SUFFIX = '-__latest__.js';
+
+/**
+ * Category name for a `<name>-__latest__.js` request, or null for any other
+ * URL. Category ids only use lowercase letters, digits, and hyphens, so the
+ * double-underscore suffix cannot collide with a real chunk name.
+ */
+function latestName(url) {
+  if (!url.pathname.endsWith(LATEST_SUFFIX)) {
+    return null;
+  }
+  const file = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
+  const name = file.slice(0, -LATEST_SUFFIX.length);
+  return name === '' ? null : name;
+}
+
+/**
+ * Cache-only answer for a `<name>-__latest__.js` request: brute-force scan the
+ * runtime cache for the newest `<name>-<hash>.js` in the same directory and
+ * serve that. `cache.keys()` is in insertion order, so the last match is the
+ * chunk cached most recently. There is no network fallback: the alias is not
+ * deployed, and a miss simply fails the retried import.
+ */
+async function latestAssetResponse(request, name) {
+  const requestUrl = new URL(request.url);
+  const directory = requestUrl.pathname.slice(
+    0,
+    requestUrl.pathname.lastIndexOf('/') + 1,
+  );
+  const cache = await caches.open(RUNTIME_CACHE);
+  const keys = await cache.keys();
+  let newest = null;
+  for (const key of keys) {
+    const keyUrl = new URL(key.url);
+    if (keyUrl.origin !== requestUrl.origin) {
+      continue;
+    }
+    if (!keyUrl.pathname.startsWith(directory)) {
+      continue;
+    }
+    const file = keyUrl.pathname.slice(directory.length);
+    if (!file.endsWith('.js') || file.endsWith(LATEST_SUFFIX)) {
+      continue;
+    }
+    if (file.startsWith(`${name}-`)) {
+      newest = key;
+    }
+  }
+  if (newest === null) {
+    return Response.error();
+  }
+  return (await cache.match(newest)) ?? Response.error();
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') {
@@ -123,6 +182,11 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
+    return;
+  }
+  const latest = latestName(url);
+  if (latest !== null) {
+    event.respondWith(latestAssetResponse(request, latest));
     return;
   }
   const isGuidebookSource =

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CalculatorApp, CategoryHandle, globalIdFor } from './app.js';
+import {
+  CalculatorApp,
+  CategoryHandle,
+  globalIdFor,
+  latestChunkUrl,
+  loadWithLatestFallback,
+} from './app.js';
 import type {
   CalculatorDefinition,
   CategoryManifest,
@@ -33,6 +39,65 @@ function moduleWith(...definitions: CalculatorDefinition[]): CategoryModule {
 describe('globalIdFor', () => {
   it('joins category and calculator ids with a dot', () => {
     expect(globalIdFor('basic', 'ohms-law')).toBe('basic.ohms-law');
+  });
+});
+
+describe('latestChunkUrl', () => {
+  it('places the alias beside the chunk that asked for it', () => {
+    expect(
+      latestChunkUrl('math', 'https://example.com/app/assets/index-abc.js'),
+    ).toBe('https://example.com/app/assets/math-__latest__.js');
+  });
+});
+
+describe('loadWithLatestFallback', () => {
+  const base = 'https://example.com/app/assets/index-abc.js';
+
+  it('loads normally without touching the alias', async () => {
+    const definition = sampleDefinition();
+    const importLatest = vi.fn<(url: string) => Promise<CategoryModule>>();
+    const load = loadWithLatestFallback(
+      'math',
+      async () => moduleWith(definition),
+      importLatest,
+      base,
+    );
+
+    await expect(load()).resolves.toEqual(moduleWith(definition));
+    expect(importLatest).not.toHaveBeenCalled();
+  });
+
+  it('retries through the latest alias when the chunk fails', async () => {
+    const fallback = moduleWith(sampleDefinition('fallback'));
+    const importLatest = vi.fn(async () => fallback);
+    const load = loadWithLatestFallback(
+      'math',
+      async () => {
+        throw new Error('chunk missing');
+      },
+      importLatest,
+      base,
+    );
+
+    await expect(load()).resolves.toBe(fallback);
+    expect(importLatest).toHaveBeenCalledWith(
+      'https://example.com/app/assets/math-__latest__.js',
+    );
+  });
+
+  it('reports the original error when the alias also fails', async () => {
+    const load = loadWithLatestFallback(
+      'math',
+      async () => {
+        throw new Error('chunk missing');
+      },
+      async () => {
+        throw new Error('no cached chunk');
+      },
+      base,
+    );
+
+    await expect(load()).rejects.toThrow('chunk missing');
   });
 });
 

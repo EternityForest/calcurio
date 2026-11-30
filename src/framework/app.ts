@@ -14,6 +14,45 @@ import {
   validateGuidebookDefinition,
 } from './validate.js';
 
+/**
+ * URL of the service worker's "latest" alias for a category chunk. The
+ * category chunks are emitted as `<categoryId>-<hash>.js`, so a failed import
+ * can be retried through `<categoryId>-__latest__.js`, which the service
+ * worker resolves to the newest matching chunk it has cached.
+ */
+export function latestChunkUrl(
+  name: string,
+  base: string | URL = import.meta.url,
+): string {
+  return new URL(`${name}-__latest__.js`, base).href;
+}
+
+/**
+ * Wraps a category loader so a failed hashed import is retried through the
+ * service worker's `*-__latest__.js` mapping. That mapping only ever resolves
+ * from the cache, so the retry helps when the hashed chunk is missing offline.
+ * If the retry fails too, the original error is reported.
+ */
+export function loadWithLatestFallback(
+  name: string,
+  load: () => Promise<CategoryModule>,
+  importLatest: (url: string) => Promise<CategoryModule> = (url) =>
+    import(/* @vite-ignore */ url),
+  base: string | URL = import.meta.url,
+): () => Promise<CategoryModule> {
+  return async () => {
+    try {
+      return await load();
+    } catch (error) {
+      try {
+        return await importLatest(latestChunkUrl(name, base));
+      } catch {
+        throw error;
+      }
+    }
+  };
+}
+
 /** A calculator together with its fully qualified identity. */
 export interface RegisteredCalculator {
   readonly definition: CalculatorDefinition;
@@ -216,7 +255,7 @@ export class CalculatorApp<M extends CategoryManifest> {
         id,
         entry.title,
         entry.description,
-        entry.load,
+        loadWithLatestFallback(id, entry.load),
       );
     }
     this.categories = categories as CategoryMap<M>;

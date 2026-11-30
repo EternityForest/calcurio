@@ -727,7 +727,9 @@ export class CalcApp extends LitElement {
     try {
       await handle.load();
     } catch (error) {
-      this.loadError = `Could not load ${handle.title}: ${errorMessage(error)}`;
+      this.loadError =
+        `Could not load ${handle.title}: ${errorMessage(error)}` +
+        ' Try refreshing the page.';
       console.error(error);
     } finally {
       if (this.loadingCategoryId === categoryId) {

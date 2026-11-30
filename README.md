@@ -348,6 +348,14 @@ pieces:
   else — other methods, other origins — is left entirely to the browser. When
   it does cache a response it keeps only the most recent 300 entries,
   evicting the oldest in insertion order.
+- Category chunks are lazy `import()`s named after their category
+  (`math-<hash>.js`). If one fails to load, the app retries
+  `math-__latest__.js`; that alias is never deployed or fetched over the
+  network, but the service worker answers it from the cache by brute-force
+  scanning for the most recently cached `math-*.js`. The retry therefore
+  rescues offline use when a stale entry point names a chunk that is no longer
+  cached. When both attempts fail, the error asks the user to refresh the
+  page.
 - `src/pwa.ts` registers `sw.js` on `load`, and only in a production build
   (`import.meta.env.PROD`), so `vite dev` is never cached.
 

@@ -4,6 +4,8 @@
  * cell voltage, or pack voltage to read the other two. The chemistry's voltage
  * curve is interpolated forwards for charge to voltage, and inverted by a
  * binary search for voltage to charge.
+ * 
+ * Should NOT have cell voltage, capacity, or max discharge fields
  */
 
 import { missing } from '../../framework/missing.js';
@@ -144,25 +146,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
         return volts === null ? missing([]) : volts * cells;
       },
     },
-    {
-      name: 'cellVoltage',
-      label: 'Cell voltage',
-      unit: 'V',
-      defaultDisplayUnit: 'V',
-      editable: false,
-      description: 'Resting voltage of a single cell in the pack.',
-      computable: (state) => {
-        const cells = valueOf(state, 'cells');
-        if (cells === null || cells < 1) {
-          return missing(['cells']);
-        }
-        const packVoltage = valueOf(state, 'packVoltage');
-        if (packVoltage === null) {
-          return missing(['packVoltage']);
-        }
-        return packVoltage / cells;
-      },
-    },
   ],
   testCases: [
     {
@@ -171,7 +154,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 1,
       temperature: 25,
       soc: 50,
-      cellVoltage: 3.7,
       packVoltage: 3.7,
     },
     {
@@ -180,7 +162,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 4,
       temperature: 25,
       soc: 100,
-      cellVoltage: 3.45,
       packVoltage: 13.8,
     },
     {
@@ -189,7 +170,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 6,
       temperature: 25,
       soc: 0,
-      cellVoltage: 0.9,
       packVoltage: 5.4,
     },
     {
@@ -198,7 +178,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 1,
       temperature: 25,
       soc: 75,
-      cellVoltage: 3.1,
       packVoltage: 3.1,
     },
     {
@@ -207,7 +186,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 6,
       temperature: 45,
       soc: 50,
-      cellVoltage: 2.039,
       packVoltage: 12.234,
     },
     {
@@ -216,7 +194,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 1,
       temperature: -10,
       soc: 25,
-      cellVoltage: 1.2605,
       packVoltage: 1.2605,
     },
     {
@@ -225,7 +202,6 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 1,
       temperature: 25,
       soc: 100,
-      cellVoltage: 1.6,
       packVoltage: 1.6,
     },
   ],

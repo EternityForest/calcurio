@@ -228,7 +228,7 @@ file, so a custom can be shared on a forum and pasted back in. The model
 ### Adding a category
 
 1. Create `src/categories/<id>/index.ts` exporting `{ calculators }` (and,
-   optionally, `tables`).
+   optionally, `tables` and `guidebooks`).
 2. Add the definition(s) to that array.
 3. Register the lazy import in `src/app.ts`:
 
@@ -264,6 +264,31 @@ tables cost nothing until they are used. The Electrical category's E-series
 resistor and capacitor tables are built this way: `e-series.ts` emits every
 E24 value across whole decades, each labelled with the smallest series the
 value belongs to, so 1.5 kΩ reads "1.5k(E6)" and 5.1 kΩ reads "5.1k(E24)".
+
+A category can also export `guidebooks`: reference pages written in
+GitHub-flavoured markdown. Each entry has an `id`, `title`, optional
+`description`, and a `source` path. The app fetches the markdown on demand,
+renders it with `marked`, sanitizes the result with DOMPurify, and resolves
+relative links and images against the markdown file. Guidebook tiles sit
+beside calculator tiles, so one category can mix both kinds of entry.
+
+```ts
+import type { GuidebookDefinition } from '../../framework/types.js';
+
+export const guidebooks: readonly GuidebookDefinition[] = [
+  {
+    id: 'bowline-on-a-bight',
+    title: 'Bowline on a Bight',
+    description: 'Two fixed loops tied in the middle of a rope.',
+    source: 'guidebooks/knots/bowline_on_a_bight/index.md',
+  },
+];
+```
+
+Put guidebook sources and their images under
+`public/guidebooks/<category>/<page>/`. Images are referenced with paths
+relative to the markdown file, and their filenames should carry their own
+version information so the service worker can cache them indefinitely.
 
 ### Testing calculator definitions
 

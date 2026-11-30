@@ -453,10 +453,27 @@ export interface CalculatorDefinition {
   readonly links?: readonly CalculatorLink[];
 }
 
+/**
+ * A reference page written in GitHub-flavoured markdown. Guidebooks live
+ * beside calculators in a category and are fetched and rendered on demand.
+ */
+export interface GuidebookDefinition {
+  /** URL-safe identifier, unique within its category. */
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  /**
+   * Path or URL of the markdown source, relative to the page's base URL.
+   * Relative links and images inside the markdown are resolved against it.
+   */
+  readonly source: string;
+}
+
 /** Shape of a lazily imported category module. */
 export interface CategoryModule {
   readonly tables?: readonly TableSource[];
   readonly calculators: readonly CalculatorDefinition[];
+  readonly guidebooks?: readonly GuidebookDefinition[];
 }
 
 /** Entry in the application manifest describing one lazy category. */

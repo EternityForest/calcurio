@@ -131,6 +131,41 @@ describe('CategoryHandle', () => {
     );
     expect(() => handle.add({ ...sampleDefinition(), id: 'Bad Id' })).toThrow();
   });
+
+  it('registers guidebooks loaded from a module', async () => {
+    const guidebook = {
+      id: 'bowline-on-a-bight',
+      title: 'Bowline on a Bight',
+      source: 'guidebooks/knots/bowline_on_a_bight/index.md',
+    };
+    const handle = new CategoryHandle(
+      'knots',
+      'Knots',
+      'Reference guides.',
+      async () => ({ calculators: [], guidebooks: [guidebook] }),
+    );
+
+    await handle.load();
+
+    expect(handle.guidebooks).toEqual([guidebook]);
+    expect(handle.getGuidebook('bowline-on-a-bight')).toBe(guidebook);
+  });
+
+  it('validates guidebooks as they are added', () => {
+    const handle = new CategoryHandle(
+      'knots',
+      'Knots',
+      'Reference guides.',
+      async () => moduleWith(),
+    );
+    expect(() =>
+      handle.addGuidebook({
+        id: 'Bad Id',
+        title: 'Bad',
+        source: 'guidebooks/bad/index.md',
+      }),
+    ).toThrow();
+  });
 });
 
 describe('CalculatorApp', () => {

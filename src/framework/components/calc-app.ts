@@ -20,6 +20,7 @@ import type {
   TableResolver,
 } from '../types.js';
 import './calculator-view.js';
+import './guidebook-view.js';
 import './table-view.js';
 
 /** A cached runtime together with the definition it was built from. */
@@ -50,6 +51,11 @@ type View =
   | { readonly kind: 'category'; readonly categoryId: string }
   | CalculatorRoute
   | {
+      readonly kind: 'guidebook';
+      readonly categoryId: string;
+      readonly guidebookId: string;
+    }
+  | {
       readonly kind: 'table';
       readonly categoryId: string;
       readonly tableId: string;
@@ -77,6 +83,15 @@ function parseHash(hash: string): View | null {
         };
       }
       return null;
+    case 'guidebook':
+      if (parts.length >= 3) {
+        return {
+          kind: 'guidebook',
+          categoryId: parts[1] ?? '',
+          guidebookId: parts[2] ?? '',
+        };
+      }
+      return null;
     case 'table':
       if (parts.length >= 3) {
         return {
@@ -100,6 +115,8 @@ function viewToHash(view: View): string {
       return `#/category/${view.categoryId}`;
     case 'calculator':
       return `#/calculator/${view.categoryId}/${view.calculatorId}`;
+    case 'guidebook':
+      return `#/guidebook/${view.categoryId}/${view.guidebookId}`;
     case 'table':
       return `#/table/${view.categoryId}/${view.tableId}`;
   }
@@ -265,6 +282,12 @@ export class CalcApp extends LitElement {
         return this.renderCategory(app, this.view.categoryId);
       case 'calculator':
         return this.renderCalculator(app, this.view);
+      case 'guidebook':
+        return this.renderGuidebook(
+          app,
+          this.view.categoryId,
+          this.view.guidebookId,
+        );
       case 'table':
         return this.renderTable(app, this.view.categoryId, this.view.tableId);
     }
@@ -345,13 +368,17 @@ export class CalcApp extends LitElement {
         ${this.renderHub(app, handle, hubTag)}`;
     }
 
-    if (handle.calculators.length === 0 && handle.tables.length === 0) {
+    if (
+      handle.calculators.length === 0 &&
+      handle.guidebooks.length === 0 &&
+      handle.tables.length === 0
+    ) {
       return html` <p class="help">Nothing in this category yet.</p> `;
     }
 
     return html`
       <p class="help">${handle.description}</p>
-      ${this.renderCalculatorTiles(handle)} ${this.renderTableTiles(handle)}
+      ${this.renderEntryTiles(handle)} ${this.renderTableTiles(handle)}
     `;
   }
 
@@ -377,10 +404,10 @@ export class CalcApp extends LitElement {
     `;
   }
 
-  private renderCalculatorTiles(
+  private renderEntryTiles(
     handle: CategoryHandle,
   ): TemplateResult | typeof nothing {
-    if (handle.calculators.length === 0) {
+    if (handle.calculators.length === 0 && handle.guidebooks.length === 0) {
       return nothing;
     }
     return html`
@@ -396,6 +423,24 @@ export class CalcApp extends LitElement {
                 this.openCalculator(handle.id, registered.definition.id)}
             >
               <strong>${registered.definition.title}</strong>
+              ${
+                description === ''
+                  ? nothing
+                  : html`<span class="help">${description}</span>`
+              }
+            </button>
+          `;
+        })}
+        ${handle.guidebooks.map((guidebook) => {
+          const description = guidebook.description ?? '';
+          return html`
+            <button
+              class="card calc-tile"
+              type="button"
+              data-testid="guidebook-${guidebook.id}"
+              @click=${() => this.openGuidebook(handle.id, guidebook.id)}
+            >
+              <strong>${guidebook.title}</strong>
               ${
                 description === ''
                   ? nothing
@@ -496,6 +541,18 @@ export class CalcApp extends LitElement {
       }
     }
     runtime.setConfig(config);
+  }
+
+  private renderGuidebook(
+    app: CalculatorApp<CategoryManifest>,
+    categoryId: string,
+    guidebookId: string,
+  ): TemplateResult {
+    const guidebook = app.categories[categoryId]?.getGuidebook(guidebookId);
+    if (guidebook === undefined) {
+      return html` <p class="alert danger">That guide is not available.</p> `;
+    }
+    return html` <calc-guidebook .definition=${guidebook}></calc-guidebook> `;
   }
 
   private renderTable(
@@ -629,6 +686,10 @@ export class CalcApp extends LitElement {
         : { initialBookmark: initial.initialBookmark }),
     };
     this.pushView(view);
+  }
+
+  private openGuidebook(categoryId: string, guidebookId: string): void {
+    this.pushView({ kind: 'guidebook', categoryId, guidebookId });
   }
 
   private openTable(categoryId: string, tableId: string): void {

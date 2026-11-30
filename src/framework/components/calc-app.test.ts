@@ -70,6 +70,7 @@ describe('CalcApp', () => {
   afterEach(() => {
     window.location.hash = '#';
     document.body.replaceChildren();
+    vi.unstubAllGlobals();
   });
 
   it('renders nothing without an app', async () => {
@@ -243,6 +244,45 @@ describe('CalcApp', () => {
     expect(hub.handle).toBeDefined();
     expect(typeof hub.openCalculator).toBe('function');
     expect(typeof hub.onChanged).toBe('function');
+  });
+
+  it('mixes guidebooks into a category and opens one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 404 })),
+    );
+    const element = await mount({
+      knots: {
+        title: 'Knots',
+        description: 'Reference guides for useful knots.',
+        load: async () => ({
+          calculators: [],
+          guidebooks: [
+            {
+              id: 'bowline-on-a-bight',
+              title: 'Bowline on a Bight',
+              description: 'Two fixed loops tied in the middle of a rope.',
+              source: 'guidebooks/knots/bowline_on_a_bight/index.md',
+            },
+          ],
+        }),
+      },
+    });
+
+    button(element, 'category-knots').click();
+    await vi.waitFor(() => {
+      expect(
+        element.querySelector('[data-testid="guidebook-bowline-on-a-bight"]'),
+      ).not.toBeNull();
+    });
+    expect(element.textContent).toContain(
+      'Two fixed loops tied in the middle of a rope.',
+    );
+
+    button(element, 'guidebook-bowline-on-a-bight').click();
+    await element.updateComplete;
+    expect(window.location.hash).toBe('#/guidebook/knots/bowline-on-a-bight');
+    expect(element.querySelector('calc-guidebook')).not.toBeNull();
   });
 });
 

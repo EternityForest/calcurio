@@ -86,6 +86,11 @@ export const CATEGORY_MANIFEST = {
     description: 'Notes, MIDI numbers, and equal-temperament frequencies.',
     load: () => import('./categories/music/index.js'),
   },
+  knots: {
+    title: 'Knots',
+    description: 'Reference guides for useful knots.',
+    load: () => import('./categories/knots/index.js'),
+  },
 } as const satisfies CategoryManifest;
 
 export type App = CalculatorApp<typeof CATEGORY_MANIFEST>;

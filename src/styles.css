@@ -68,6 +68,55 @@ calc-app {
   gap: 1rem;
 }
 
+.calc-guidebook {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.calc-guidebook-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.calc-guidebook-content > :first-child {
+  margin-top: 0;
+}
+
+.calc-guidebook-content > :last-child {
+  margin-bottom: 0;
+}
+
+.calc-guidebook-content img {
+  border-radius: var(--border-radius);
+  height: auto;
+  max-width: min(26rem, 100%);
+}
+
+.calc-guidebook-content table {
+  border-collapse: collapse;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.calc-guidebook-content th,
+.calc-guidebook-content td {
+  border: 1px solid var(--border-color);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+
+.calc-guidebook-content pre {
+  background: var(--alt-control-bg, #e8e8e8);
+  border-radius: var(--border-radius);
+  overflow-x: auto;
+  padding: 0.6rem;
+}
+
 .calc-calculator-title {
   font-size: 1.25rem;
   margin: 0;

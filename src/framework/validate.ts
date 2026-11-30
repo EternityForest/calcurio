@@ -3,6 +3,7 @@ import type {
   CalcState,
   CalculatorDefinition,
   ConfigFieldDefinition,
+  GuidebookDefinition,
   NumberVariableDefinition,
   TableSelectVariableDefinition,
   TextVariableDefinition,
@@ -83,6 +84,41 @@ export function validateCalculatorDefinition(
   if (problems.length > 0) {
     throw new CalculatorDefinitionError(
       `Invalid calculator "${definition.id}":\n- ${problems.join('\n- ')}`,
+    );
+  }
+}
+
+/**
+ * Rejects a guidebook definition that would be unusable or ambiguous. Called
+ * by category registration so a bad entry fails while its module loads.
+ */
+export function validateGuidebookDefinition(
+  definition: GuidebookDefinition,
+): void {
+  const problems: string[] = [];
+
+  if (!isValidIdentifier(definition.id)) {
+    problems.push(
+      `id "${definition.id}" must use lowercase letters, digits, ` +
+        'and single hyphens.',
+    );
+  }
+  if (definition.title.trim() === '') {
+    problems.push('title must not be empty.');
+  }
+  if (definition.source.trim() === '') {
+    problems.push('source must not be empty.');
+  }
+  if (
+    definition.description !== undefined &&
+    typeof definition.description !== 'string'
+  ) {
+    problems.push('description must be a string.');
+  }
+
+  if (problems.length > 0) {
+    throw new CalculatorDefinitionError(
+      `Invalid guidebook "${definition.id}":\n- ${problems.join('\n- ')}`,
     );
   }
 }

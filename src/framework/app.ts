@@ -3,11 +3,16 @@ import type {
   CategoryManifest,
   CategoryManifestEntry,
   CategoryModule,
+  GuidebookDefinition,
   TableDefinition,
   TableSource,
 } from './types.js';
 import { TableRegistry } from './tables.js';
-import { isValidIdentifier, validateCalculatorDefinition } from './validate.js';
+import {
+  isValidIdentifier,
+  validateCalculatorDefinition,
+  validateGuidebookDefinition,
+} from './validate.js';
 
 /** A calculator together with its fully qualified identity. */
 export interface RegisteredCalculator {
@@ -32,6 +37,7 @@ export class CategoryHandle {
 
   private readonly loader: () => Promise<CategoryModule>;
   private readonly calculatorsById = new Map<string, RegisteredCalculator>();
+  private readonly guidebooksById = new Map<string, GuidebookDefinition>();
   private readonly tableRegistry = new TableRegistry();
   private loadPromise: Promise<readonly RegisteredCalculator[]> | null = null;
   private loaded = false;
@@ -54,6 +60,10 @@ export class CategoryHandle {
 
   get calculators(): readonly RegisteredCalculator[] {
     return [...this.calculatorsById.values()];
+  }
+
+  get guidebooks(): readonly GuidebookDefinition[] {
+    return [...this.guidebooksById.values()];
   }
 
   get tables(): readonly TableDefinition[] {
@@ -129,6 +139,29 @@ export class CategoryHandle {
   }
 
   /**
+   * Registers a guidebook. Registering the identical definition twice is a
+   * no-op, which makes lazy module loading safe to retry.
+   */
+  addGuidebook(definition: GuidebookDefinition): GuidebookDefinition {
+    validateGuidebookDefinition(definition);
+    const existing = this.guidebooksById.get(definition.id);
+    if (existing !== undefined) {
+      if (existing === definition) {
+        return existing;
+      }
+      throw new Error(
+        `Guidebook "${this.id}.${definition.id}" is already registered.`,
+      );
+    }
+    this.guidebooksById.set(definition.id, definition);
+    return definition;
+  }
+
+  getGuidebook(guidebookId: string): GuidebookDefinition | undefined {
+    return this.guidebooksById.get(guidebookId);
+  }
+
+  /**
    * Imports the category module once. A failed import is cleared so the user
    * can retry from the UI.
    */
@@ -148,6 +181,9 @@ export class CategoryHandle {
       }
       for (const definition of module.calculators) {
         this.add(definition);
+      }
+      for (const guidebook of module.guidebooks ?? []) {
+        this.addGuidebook(guidebook);
       }
       this.loaded = true;
       return this.calculators;

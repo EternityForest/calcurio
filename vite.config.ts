@@ -5,6 +5,20 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // Keep image filenames stable. Guidebooks reference images by their
+        // versioned names, so hashing every image would invalidate the whole
+        // cache whenever any image or the app changed.
+        assetFileNames: (assetInfo) => {
+          const name = assetInfo.names[0] ?? '';
+          if (/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(name)) {
+            return 'assets/[name][extname]';
+          }
+          return 'assets/[name]-[hash][extname]';
+        },
+      },
+    },
   },
   test: {
     environment: 'node',

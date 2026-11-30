@@ -6,6 +6,7 @@
  * runtime cache capped at the most recent MAX_ENTRIES responses. Navigations
  * are network-first so a deploy is picked up immediately; hashed build assets
  * are cache-first because their names change whenever their content does.
+ * Guidebook markdown is also network-first because its filename stays stable.
  *
  * The file is written to the site root (not bundled) so its scope covers the
  * whole app, including a GitHub Pages project sub-path.
@@ -96,6 +97,25 @@ async function assetResponse(request) {
   return response;
 }
 
+/**
+ * Guidebook markdown is not content-hashed, so prefer the network and fall
+ * back to the cached copy when offline. Images beside it stay cache-first.
+ */
+async function guidebookResponse(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok && response.type === 'basic') {
+      const cache = await caches.open(RUNTIME_CACHE);
+      await cache.put(request, response.clone());
+      await trim(cache);
+    }
+    return response;
+  } catch {
+    const cached = await caches.match(request, { ignoreSearch: true });
+    return cached ?? Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') {
@@ -105,9 +125,13 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) {
     return;
   }
+  const isGuidebookSource =
+    url.pathname.includes('/guidebooks/') && url.pathname.endsWith('.md');
   event.respondWith(
     request.mode === 'navigate'
       ? navigationResponse(request)
-      : assetResponse(request),
+      : isGuidebookSource
+        ? guidebookResponse(request)
+        : assetResponse(request),
   );
 });

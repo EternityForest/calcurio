@@ -24,20 +24,18 @@ describe('battery state of charge', () => {
     expect(rt.missingLabel('soc')).toContain('Pack voltage');
   });
 
-  it('fills chemistry, cells, capacity and current from a common battery', () => {
+  it('fills chemistry, cells, and current from a common battery', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', 'lifepo4-12v-100ah');
     expect(rt.state['chemistry']).toBe('lifepo4');
     expect(rt.state['cells']).toBe(4);
-    expect(rt.state['capacity']).toBe(100);
     expect(rt.errors).toEqual([]);
   });
 
-  it('computes a cell voltage from the charge', () => {
+  it('computes a pack voltage from the charge', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', '18650');
     rt.setDisplayText('soc', '25');
-    expect(rt.state['cellVoltage']).toBeCloseTo(3.55, 6);
     expect(rt.state['packVoltage']).toBeCloseTo(3.55, 6);
   });
 
@@ -46,7 +44,6 @@ describe('battery state of charge', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', 'lifepo4-12v-100ah');
     rt.setDisplayText('packVoltage', '13.32');
-    expect(rt.state['cellVoltage']).toBeCloseTo(3.33, 6);
     expect(rt.state['soc']).toBeCloseTo(75, 6);
   });
 
@@ -73,12 +70,9 @@ describe('battery state of charge', () => {
       chemistry: 'li-ion-nmc',
       cells: 1,
       temperature: 25,
-      capacity: 3,
       soc: 50,
-      cellVoltage: 3.7,
       packVoltage: 3.7,
     });
     expect(rt.state['chemistry']).toBe('li-ion-nmc');
-    expect(rt.state['cellVoltage']).toBeCloseTo(3.7, 3);
   });
 });

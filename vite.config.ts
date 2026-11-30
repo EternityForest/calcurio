@@ -12,7 +12,7 @@ export default defineConfig({
         // cache whenever any image or the app changed.
         assetFileNames: (assetInfo) => {
           const name = assetInfo.names[0] ?? '';
-          if (/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(name)) {
+          if (/\.(?:avif|gif|jpe?g|png|svg|webp|svg)$/i.test(name)) {
             return 'assets/[name][extname]';
           }
           return 'assets/[name]-[hash][extname]';

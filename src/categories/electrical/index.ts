@@ -1,6 +1,7 @@
 import type {
   CalculatorDefinition,
   TableSource,
+  GuidebookDefinition,
 } from '../../framework/types.js';
 import { ampHoursTimeAmps } from './amp-hours-time-amps.js';
 import { batteryStateOfCharge } from './battery-state-of-charge.js';
@@ -60,4 +61,13 @@ export const calculators: readonly CalculatorDefinition[] = [
   capacitorStoredEnergy,
   inductorStoredEnergy,
   batteryStateOfCharge,
+];
+
+export const guidebooks: readonly GuidebookDefinition[] = [
+  {
+    id: 'schematic-symbols',
+    title: 'Schematic Symbols',
+    description: 'Circuit Symbols',
+    source: 'guidebooks/electronics/symbols/index.md',
+  },
 ];

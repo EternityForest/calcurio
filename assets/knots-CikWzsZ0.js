@@ -1,0 +1,2 @@
+var e=[],t=[],n=[{id:`bowline-on-a-bight`,title:`Bowline on a Bight`,description:`Two fixed loops tied in the middle of a rope.`,source:`guidebooks/knots/bowline_on_a_bight/index.md`},{id:`two-half-hitches`,title:`Two Half-Hitches`,description:`A popular way to attach a rope to an object.`,source:`guidebooks/knots/two_half_hitches/index.md`}];export{t as calculators,n as guidebooks,e as tables};
+//# sourceMappingURL=knots-CikWzsZ0.js.map

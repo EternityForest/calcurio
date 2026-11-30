@@ -924,7 +924,9 @@ export class CalculatorRuntime {
 
   /**
    * Applies a saved state. Every populated value is pinned, so loading a
-   * bookmark never silently rewrites the values the user saved.
+   * bookmark never silently rewrites the values the user saved. Table columns
+   * stay unpinned so they refresh from their select row; the select itself
+   * stays pinned so saved choices survive even when its columns are ambiguous.
    */
   loadState(
     state: CalcState,
@@ -985,7 +987,7 @@ export class CalculatorRuntime {
           ([name, value]) =>
             value !== null &&
             (includeDerived || this.isEditable(name)) &&
-            !this.isTableDerived(name),
+            !this.tableFields.has(name),
         )
         .map(([name]) => name),
     );

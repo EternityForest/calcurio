@@ -1590,6 +1590,19 @@ describe('CalculatorRuntime select bound to a select', () => {
     expect(calc.state['voltage']).toBeCloseTo(1.2, 9);
   });
 
+  it('restores a custom bound select with no parent row', () => {
+    const calc = runtime();
+    calc.loadState({
+      pack: null,
+      chemistry: 'nimh',
+      cells: null,
+      nominal: null,
+      voltage: null,
+    });
+    expect(calc.state['chemistry']).toBe('nimh');
+    expect(calc.state['nominal']).toBeCloseTo(1.2, 9);
+  });
+
   it('rejects a bound select that reads a non-text column', () => {
     const definition: CalculatorDefinition = {
       id: 'bad',
@@ -1636,5 +1649,47 @@ describe('CalculatorRuntime select bound to a select', () => {
           new TableRegistry([packsTable, chemistriesTable]),
         ),
     ).toThrow(/tableSelect "nope" is not a variable/);
+  });
+});
+
+describe('CalculatorRuntime select restored from saved state', () => {
+  const ambiguousBatteriesTable: TableDefinition = {
+    id: 'ambiguous-batteries',
+    title: 'Ambiguous batteries',
+    keyColumn: 'id',
+    labelColumn: 'label',
+    columns: [
+      { key: 'id', label: 'ID' },
+      { key: 'label', label: 'Battery' },
+      { key: 'cells', label: 'Cells', unit: 'count' },
+    ],
+    rows: [
+      { id: 'aa', label: 'AA', cells: 1 },
+      { id: 'aaa', label: 'AAA', cells: 1 },
+    ],
+  };
+
+  it('keeps a saved select when its columns match several rows', () => {
+    const definition: CalculatorDefinition = {
+      id: 'ambiguous',
+      title: 'Ambiguous',
+      variables: [
+        { name: 'battery', label: 'Battery', table: 'ambiguous-batteries' },
+        {
+          name: 'cells',
+          label: 'Cells',
+          unit: 'count',
+          tableSelect: 'battery',
+          tableField: 'cells',
+        },
+      ],
+    };
+    const calc = new CalculatorRuntime(
+      definition,
+      new TableRegistry([ambiguousBatteriesTable]),
+    );
+    calc.loadState({ battery: 'aa', cells: 1 });
+    expect(calc.state['battery']).toBe('aa');
+    expect(calc.state['cells']).toBe(1);
   });
 });

@@ -86,6 +86,8 @@ export class VariableField extends LitElement {
 
   private localError = '';
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Unit the value input was last formatted in, for focused-field updates. */
+  private lastUnit: UnitSymbol | null = null;
   private readonly inputId = `calc-value-${nextFieldId++}`;
 
   override createRenderRoot(): HTMLElement {
@@ -103,17 +105,40 @@ export class VariableField extends LitElement {
       return;
     }
     if (model.kind === 'tableSelect') {
+      this.lastUnit = null;
       const select = this.querySelect();
       if (select !== null && select.value !== model.value) {
         select.value = model.value;
       }
       return;
     }
+    if (model.kind !== 'number') {
+      this.lastUnit = null;
+    }
     const input = this.inputElement;
     if (input === null) {
       return;
     }
-    if (document.activeElement === input) {
+    let unitChanged = false;
+    if (model.kind === 'number') {
+      /*
+       * Lit's option `selected` binding alone does not reliably move a live
+       * <select> when the choices change, so set the value explicitly. Then
+       * the visible unit always matches the unit the text is formatted in.
+       */
+      const select = this.queryUnitSelect();
+      if (select !== null && select.value !== model.unit) {
+        select.value = model.unit;
+      }
+      unitChanged = model.unit !== this.lastUnit;
+      this.lastUnit = model.unit;
+    }
+    /*
+     * Leave a focused field alone while the user types, unless the display
+     * unit itself changed: then the text must be reformatted or it would keep
+     * the old unit's number next to the new unit's label.
+     */
+    if (!unitChanged && document.activeElement === input) {
       return;
     }
     if (input.value !== model.value) {
@@ -210,7 +235,8 @@ export class VariableField extends LitElement {
             `,
           )}
         </select>
-        ${this.renderSetterButtons(model)} ${this.renderCalculateButton(model)} ${this.renderPlotButton(model)}
+        ${this.renderSetterButtons(model)} ${this.renderCalculateButton(model)}
+        ${this.renderPlotButton(model)}
       </div>
     `;
   }
@@ -353,6 +379,10 @@ export class VariableField extends LitElement {
 
   private querySelect(): HTMLSelectElement | null {
     return this.querySelector<HTMLSelectElement>('select.calc-table-select');
+  }
+
+  private queryUnitSelect(): HTMLSelectElement | null {
+    return this.querySelector<HTMLSelectElement>('select.calc-unit-select');
   }
 
   private readonly handleInput = (): void => {

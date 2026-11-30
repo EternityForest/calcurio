@@ -150,6 +150,39 @@ describe('VariableField', () => {
     expect(onUnitChange).toHaveBeenCalledWith('V');
   });
 
+  it('keeps the unit selector and value in sync when the model changes unit', async () => {
+    const field = await mount(fieldModel());
+    field.model = fieldModel({ unit: 'V', value: '0.012' });
+    await field.updateComplete;
+    expect(selectOf(field).value).toBe('V');
+    expect(inputOf(field).value).toBe('0.012');
+  });
+
+  it('refreshes a focused value when the display unit changes', async () => {
+    const field = await mount(fieldModel());
+    const input = inputOf(field);
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    field.model = fieldModel({ unit: 'V', value: '0.012' });
+    await field.updateComplete;
+
+    expect(selectOf(field).value).toBe('V');
+    expect(input.value).toBe('0.012');
+  });
+
+  it('leaves a focused value alone when only its amount changes', async () => {
+    const field = await mount(fieldModel());
+    const input = inputOf(field);
+    input.focus();
+    input.value = '13';
+
+    field.model = fieldModel({ value: '99' });
+    await field.updateComplete;
+
+    expect(input.value).toBe('13');
+  });
+
   it('calculates after committing the current text', async () => {
     const field = await mount(fieldModel());
     const onCommit = vi.fn(() => ({ ok: true }));

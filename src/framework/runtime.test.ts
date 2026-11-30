@@ -20,6 +20,29 @@ type MutableDefinition = Omit<CalculatorDefinition, 'variables'> & {
   variables: VariableDefinition[];
 };
 
+function configurableUnitDefinition(): CalculatorDefinition {
+  return {
+    id: 'configurable-unit',
+    title: 'Configurable unit',
+    config: [
+      {
+        name: 'measure',
+        label: 'Measure',
+        kind: 'select',
+        default: 'resistance',
+        options: ['resistance', 'capacitance'],
+      },
+    ],
+    variables: [
+      { name: 'a', label: 'A', unit: 'ohm', defaultDisplayUnit: 'kohm' },
+    ],
+    buildVariables: (config) =>
+      config['measure'] === 'capacitance'
+        ? [{ name: 'a', label: 'A', unit: 'F', defaultDisplayUnit: 'uF' }]
+        : [{ name: 'a', label: 'A', unit: 'ohm', defaultDisplayUnit: 'kohm' }],
+  };
+}
+
 function doublingDefinition(): MutableDefinition {
   return {
     id: 'doubling',
@@ -217,6 +240,31 @@ describe('CalculatorRuntime', () => {
   it('rejects unavailable or incompatible display units', () => {
     const runtime = new CalculatorRuntime(doublingDefinition());
     expect(() => runtime.setDisplayUnit('a', 'A')).toThrow(RangeError);
+  });
+
+  it('drops a display unit the rebuilt variable no longer offers', () => {
+    const runtime = new CalculatorRuntime(configurableUnitDefinition());
+    runtime.setDisplayUnit('a', 'Mohm');
+
+    runtime.setConfig({ measure: 'capacitance' });
+
+    expect(runtime.displayUnitFor('a')).toBe('uF');
+    expect(runtime.unitChoices('a')).toContain(runtime.displayUnitFor('a'));
+    expect(() => runtime.formattedValue('a')).not.toThrow();
+  });
+
+  it('falls back when a saved display unit is no longer offered', () => {
+    const definition = doublingDefinition();
+    definition.variables[0] = {
+      ...definition.variables[0]!,
+      unitOptions: ['V'],
+    };
+    const runtime = new CalculatorRuntime(definition);
+
+    runtime.loadState({ a: 1, b: null, c: null }, { a: 'mV' });
+
+    expect(runtime.displayUnitFor('a')).toBe('V');
+    expect(runtime.formattedValue('a')).toBe('1');
   });
 
   it('pins the changed value and recomputes the rest', () => {

@@ -323,10 +323,21 @@ export class CalculatorRuntime {
         ? (this.values[variable.name] ?? null)
         : this.initialValue(variable);
       if (isNumberVariable(variable)) {
-        this.choicesByVariable.set(variable.name, unitChoicesFor(variable));
+        const choices = unitChoicesFor(variable);
+        this.choicesByVariable.set(variable.name, choices);
+        /*
+         * A rebuilt variable may measure something else or offer fewer units.
+         * Only keep the old display unit when it is still a valid choice, so
+         * the selector can never show a different unit than the value uses.
+         */
+        const previous = previousUnits.get(variable.name);
         this.displayUnits.set(
           variable.name,
-          previousUnits.get(variable.name) ?? initialDisplayUnit(variable),
+          previous !== undefined &&
+            choices.includes(previous) &&
+            measureOf(previous) === measureOf(variable.unit)
+            ? previous
+            : initialDisplayUnit(variable),
         );
       }
     }
@@ -962,7 +973,16 @@ export class CalculatorRuntime {
             `Saved unit "${unit}" does not match ${variable.label}.`,
           );
         }
-        displayUnits.set(name, unit);
+        /*
+         * Older snapshots may name a compatible unit this variable no longer
+         * offers. Fall back to the starting unit rather than loading a unit
+         * that the selector cannot show.
+         */
+        const choices = this.choicesByVariable.get(name) ?? [];
+        displayUnits.set(
+          name,
+          choices.includes(unit) ? unit : initialDisplayUnit(variable),
+        );
       }
     }
 

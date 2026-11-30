@@ -15,4 +15,10 @@ export const guidebooks: readonly GuidebookDefinition[] = [
     description: 'Two fixed loops tied in the middle of a rope.',
     source: 'guidebooks/knots/bowline_on_a_bight/index.md',
   },
+    {
+    id: 'two-half-hitches',
+    title: 'Two Half-Hitches',
+    description: 'A popular way to attach a rope to an object.',
+    source: 'guidebooks/knots/two_half_hitches/index.md',
+  },
 ];

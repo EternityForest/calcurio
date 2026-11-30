@@ -60,6 +60,13 @@ function buildVariables(
   for (let index = 1; index < count; index += 1) {
     const output = outputName(index);
     vars.push({
+      kind: 'heading',
+      name: `output${index}Heading`,
+      label: `Output ${index}`,
+      description:
+        `Voltage at the tap between R${index} and R${index + 1}.`,
+    });
+    vars.push({
       name: output,
       label: `Output ${index} voltage`,
       unit: 'V',
@@ -183,6 +190,7 @@ export const voltageDivider: CalculatorDefinition = {
       r2Select: '2.2k',
       r2: 2200,
       vin: 12,
+      output1Heading: null,
       vout_1: 8.25,
       ratio_1: 0.6875,
     },
@@ -192,6 +200,7 @@ export const voltageDivider: CalculatorDefinition = {
       r2Select: '4.7k',
       r2: 4700,
       vin: 5,
+      output1Heading: null,
       vout_1: 2.5,
       ratio_1: 0.5,
     },
@@ -201,6 +210,7 @@ export const voltageDivider: CalculatorDefinition = {
       r2Select: '470',
       r2: 470,
       vin: 3.3,
+      output1Heading: null,
       vout_1: 1.93875,
       ratio_1: 0.5875,
     },

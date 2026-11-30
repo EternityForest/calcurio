@@ -9,6 +9,7 @@ import type {
   VariableDefinition,
 } from '../../framework/types.js';
 import {
+  isHeadingVariable,
   isNumberVariable,
   isTableFieldVariable,
   isTableSelectVariable,
@@ -272,6 +273,10 @@ export class CustomStepDialog extends LitElement {
     value: CalcValue,
     wired: boolean,
   ): TemplateResult | typeof nothing {
+    // Headings are not editable inputs.
+    if (isHeadingVariable(definition)) {
+      return nothing;
+    }
     if (!canSeed(definition)) {
       return html`<p class="help calc-field-help">
         Computed by the subcalculator.
@@ -280,7 +285,7 @@ export class CustomStepDialog extends LitElement {
     if (isTableSelectVariable(definition)) {
       const table = this.catalog?.getTable(definition.table);
       return html`
-        <div class="calc-field-input">
+        <div class="calc-field-input tool-bar">
           <select
             class="form-control calc-table-select"
             data-testid=${`value-${definition.name}`}
@@ -305,7 +310,7 @@ export class CustomStepDialog extends LitElement {
     }
     if (isTextVariable(definition)) {
       return html`
-        <div class="calc-field-input">
+        <div class="calc-field-input tool-bar">
           <input
             class="form-control calc-value-input"
             type="text"
@@ -319,7 +324,7 @@ export class CustomStepDialog extends LitElement {
       `;
     }
     return html`
-      <div class="calc-field-input">
+      <div class="calc-field-input tool-bar">
         <input
           class="form-control calc-value-input"
           type="number"

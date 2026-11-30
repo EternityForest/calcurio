@@ -75,14 +75,26 @@ calc-app {
 
 .calc-fields {
   display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
+  flex-direction: row;
+  gap: 0.6rem;
+  flex-wrap: wrap;
 }
 
+calc-variable-field{
+  flex-grow: 1;
+  flex-basis: 22rem;
+}
 .calc-field {
+  align-items: stretch;
+  background: var(--box-bg);
+  /* border: 1px solid var(--border-color); */
+  border-radius: var(--border-radius, 0.25rem);
   display: flex;
   flex-direction: column;
+  flex: 1 1 22rem;
   gap: 0.25rem;
+  min-width: 22rem;
+  padding: 0.75rem;
 }
 
 .calc-field-header {
@@ -96,11 +108,14 @@ calc-app {
   font-weight: 600;
 }
 
+.calc-unit-select {
+  flex-grow: 0.1 !important;
+}
+
 .calc-field-input {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .calc-value-input {
@@ -127,6 +142,21 @@ calc-app {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   opacity: 0.75;
+}
+
+.calc-heading {
+  background: var(--box-bg);
+  /* border: 1px solid var(--border-color); */
+  border-radius: var(--border-radius, 0.25rem);
+  flex: 1 1 100%;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.calc-heading-label {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
 }
 
 .calc-table-scroll {
@@ -243,6 +273,7 @@ calc-app {
 .calc-field-help {
   font-size: 0.8rem;
   margin: 0;
+  text-wrap: pretty;
 }
 
 .calc-errors {

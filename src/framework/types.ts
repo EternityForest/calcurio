@@ -196,11 +196,18 @@ export interface TextVariableDefinition extends VariableBase {
   >;
 }
 
-/** One value in a calculator: numeric, text, or a table row selection. */
+/** A heading shown between fields to visually group related variables. */
+export interface HeadingVariableDefinition extends VariableBase {
+  /** Marker to identify this as a heading variable. */
+  readonly kind: 'heading';
+}
+
+/** One value in a calculator: numeric, text, table row selection, or heading. */
 export type VariableDefinition =
   | NumberVariableDefinition
   | TableSelectVariableDefinition
-  | TextVariableDefinition;
+  | TextVariableDefinition
+  | HeadingVariableDefinition;
 
 /** Narrows a variable to a table-select dropdown. */
 export function isTableSelectVariable(
@@ -238,7 +245,14 @@ export function tableAxisNames(
 export function isTextVariable(
   variable: VariableDefinition,
 ): variable is TextVariableDefinition {
-  return !('table' in variable) && !('unit' in variable);
+  return !('table' in variable) && !('unit' in variable) && !('kind' in variable && variable.kind === 'heading');
+}
+
+/** Narrows a variable to a heading. */
+export function isHeadingVariable(
+  variable: VariableDefinition,
+): variable is HeadingVariableDefinition {
+  return 'kind' in variable && variable.kind === 'heading';
 }
 
 /** Narrows a variable to a numeric value with a unit. */

@@ -181,7 +181,7 @@ export class VariableField extends LitElement {
 
   private renderNumberInput(model: NumberFieldModel): TemplateResult {
     return html`
-      <div class="calc-field-input">
+      <div class="calc-field-input tool-bar">
         <input
           id=${this.inputId}
           class="form-control calc-value-input"
@@ -217,7 +217,7 @@ export class VariableField extends LitElement {
 
   private renderTextInput(model: TextFieldModel): TemplateResult {
     return html`
-      <div class="calc-field-input">
+      <div class="calc-field-input tool-bar">
         <input
           id=${this.inputId}
           class="form-control calc-value-input"
@@ -238,7 +238,7 @@ export class VariableField extends LitElement {
 
   private renderSelect(model: TableSelectFieldModel): TemplateResult {
     return html`
-      <div class="calc-field-input">
+      <div class="calc-field-input tool-bar">
         <select
           id=${this.inputId}
           class="form-control calc-table-select"

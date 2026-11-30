@@ -42,6 +42,7 @@ import type {
   VariableDefinition,
 } from './types.js';
 import {
+  isHeadingVariable,
   isNumberVariable,
   isTableFieldVariable,
   isTableSelectVariable,
@@ -601,7 +602,7 @@ export class CalculatorRuntime {
     }
 
     const value = this.values[name];
-    if (isTextVariable(variable)) {
+    if (isTextVariable(variable) || isHeadingVariable(variable)) {
       return typeof value === 'string' ? value : '';
     }
     if (typeof value !== 'number') {
@@ -633,7 +634,7 @@ export class CalculatorRuntime {
       return { ok: false, message: `${variable.label} is read-only.` };
     }
 
-    if (isTextVariable(variable)) {
+    if (isTextVariable(variable) || isHeadingVariable(variable)) {
       this.prepareEquivalentTextEdit(name, text);
       this.setValue(name, text);
       return { ok: true };
@@ -1297,6 +1298,9 @@ export class CalculatorRuntime {
     if (isTableSelectVariable(variable)) {
       return true;
     }
+    if (isHeadingVariable(variable)) {
+      return false;
+    }
     if (variable.computable !== undefined) {
       return true;
     }
@@ -1317,6 +1321,9 @@ export class CalculatorRuntime {
       // Table selects start empty; applyTableDefaults handles their default.
       return null;
     }
+    if (isHeadingVariable(variable)) {
+      return null;
+    }
     return variable.default ?? null;
   }
 
@@ -1327,6 +1334,9 @@ export class CalculatorRuntime {
     }
     if (isTextVariable(variable)) {
       return this.computeText(name, variable);
+    }
+    if (isHeadingVariable(variable)) {
+      return false;
     }
     const field = this.tableFields.get(name);
     if (field !== undefined) {
@@ -1361,6 +1371,9 @@ export class CalculatorRuntime {
       return false;
     }
     if (isTableSelectVariable(variable)) {
+      return false;
+    }
+    if (isHeadingVariable(variable)) {
       return false;
     }
     return (
@@ -2327,6 +2340,10 @@ export class CalculatorRuntime {
         return false;
       }
     }
+    // Headings cannot be computed.
+    if (isHeadingVariable(variable)) {
+      return false;
+    }
     const field = this.tableFields.get(name);
     if (field !== undefined) {
       return this.deriveTableFieldValue(field) !== null;
@@ -2414,6 +2431,11 @@ export class CalculatorRuntime {
         return false;
       }
       return current !== result;
+    }
+
+    // Headings don't have values that can disagree.
+    if (isHeadingVariable(variable)) {
+      return false;
     }
 
     const field = this.tableFields.get(name);

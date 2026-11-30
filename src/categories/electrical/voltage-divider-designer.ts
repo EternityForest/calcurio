@@ -185,6 +185,14 @@ function buildVariables(
   for (let index = 1; index < count; index += 1) {
     const output = outputName(index);
     vars.push({
+      kind: 'heading',
+      name: `output${index}Heading`,
+      label: `Output ${index}`,
+      description:
+        `Output ${index} voltage, ratio, and resistor value to the ` +
+        `next node.`,
+    });
+    vars.push({
       name: output,
       label: `Output ${index} voltage`,
       unit: 'V',
@@ -315,6 +323,7 @@ export const voltageDividerDesigner: CalculatorDefinition = {
       r1Select: '10k',
       r1: 10000,
       vin: 5,
+      output1Heading: null,
       vout_1: 2,
       ratio_1: 0.4,
       r2: 6666.666666666667,
@@ -323,6 +332,7 @@ export const voltageDividerDesigner: CalculatorDefinition = {
       r1Select: '1k',
       r1: 1000,
       vin: 1,
+      output1Heading: null,
       vout_1: 0.5,
       ratio_1: 0.5,
       r2: 1000,

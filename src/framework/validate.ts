@@ -9,6 +9,7 @@ import type {
   VariableDefinition,
 } from './types.js';
 import {
+  isHeadingVariable,
   isNumberVariable,
   isTableFieldVariable,
   isTableSelectVariable,
@@ -154,6 +155,8 @@ function variableProblems(variables: readonly VariableDefinition[]): string[] {
     if (isTableSelectVariable(variable)) {
       solvableCount += 1;
       validateTableSelect(where, variable, problems);
+    } else if (isHeadingVariable(variable)) {
+      // Headings have no properties to validate.
     } else {
       if (variable.computable !== undefined) {
         solvableCount += 1;
@@ -189,7 +192,12 @@ function variableProblems(variables: readonly VariableDefinition[]): string[] {
   }
 
   for (const [index, variable] of variables.entries()) {
-    if (!isTableSelectVariable(variable) && !isTextVariable(variable)) {
+    if (
+      !isTableSelectVariable(variable) &&
+      !isTextVariable(variable) &&
+      !isHeadingVariable(variable) &&
+      isNumberVariable(variable)
+    ) {
       validateEquivalent(
         `variable ${index + 1} ("${variable.name}")`,
         variable,
@@ -525,7 +533,11 @@ function validateComputeState(
   }
   const frozen = Object.freeze(blank);
   for (const variable of definition.variables) {
-    if (isTableSelectVariable(variable) || variable.computable === undefined) {
+    if (
+      isTableSelectVariable(variable) ||
+      isHeadingVariable(variable) ||
+      variable.computable === undefined
+    ) {
       continue;
     }
     let result: unknown;
@@ -766,6 +778,10 @@ function validateEquivalent(
     }
 
     if (isTableSelectVariable(target)) {
+      continue;
+    }
+
+    if (isHeadingVariable(target)) {
       continue;
     }
 

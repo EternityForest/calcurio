@@ -13,7 +13,7 @@ import type {
   ConfigFieldDefinition,
   VariableDefinition,
 } from '../types.js';
-import { isTableSelectVariable, isTextVariable } from '../types.js';
+import { isHeadingVariable, isTableSelectVariable, isTextVariable } from '../types.js';
 import { configControl } from './config-control.js';
 import { BookmarksDialog } from './bookmarks-dialog.js';
 import { GraphDialog } from './graph-dialog.js';
@@ -197,6 +197,19 @@ export class CalculatorView extends LitElement {
     runtime: CalculatorRuntime,
     variable: VariableDefinition,
   ): TemplateResult {
+    if (isHeadingVariable(variable)) {
+      return html`
+        <div class="calc-heading">
+          <p class="calc-heading-label">${variable.label}</p>
+          ${
+            variable.description === undefined
+              ? nothing
+              : html`<p class="help calc-field-help">${variable.description}</p>`
+          }
+        </div>
+      `;
+    }
+
     const name = variable.name;
     const runMode = runtime.hasComputeState;
 

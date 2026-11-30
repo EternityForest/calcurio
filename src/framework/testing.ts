@@ -12,7 +12,11 @@ import type {
   TableResolver,
   VariableDefinition,
 } from './types.js';
-import { isNumberVariable, isTableSelectVariable } from './types.js';
+import {
+  isHeadingVariable,
+  isNumberVariable,
+  isTableSelectVariable,
+} from './types.js';
 
 export interface CalculatorTestOptions {
   readonly relativeTolerance?: number;
@@ -104,6 +108,10 @@ export function runCalculatorTests(
 
 /** True for any variable the runtime can derive from the rest of the state. */
 function isSolvable(variable: VariableDefinition): boolean {
+  // Headings cannot be solved - they are display-only.
+  if (isHeadingVariable(variable)) {
+    return false;
+  }
   if (variable.takeFrom !== undefined) {
     return true;
   }

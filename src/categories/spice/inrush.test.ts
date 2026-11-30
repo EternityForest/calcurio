@@ -3,7 +3,7 @@ import type { ComputeStateContext } from '../../framework/output.js';
 import { CalculatorRuntime } from '../../framework/runtime.js';
 import { TableRegistry } from '../../framework/tables.js';
 import { assertCalculatorTests } from '../../framework/testing.js';
-import { isTableSelectVariable } from '../../framework/types.js';
+import { isHeadingVariable, isTableSelectVariable } from '../../framework/types.js';
 import { isUnchanged } from '../../framework/unchanged.js';
 import { capacitorTypesTable } from '../../models/capacitor-types.js';
 import { inductorTypesTable } from '../../models/inductor-types.js';
@@ -45,7 +45,9 @@ describe('inrush transient calculator', () => {
 
   it('leaves every computable variable unchanged by design', () => {
     const computable = inrushTransient.variables.flatMap((variable) =>
-      isTableSelectVariable(variable) || variable.computable === undefined
+      isTableSelectVariable(variable) ||
+      isHeadingVariable(variable) ||
+      variable.computable === undefined
         ? []
         : [variable.computable],
     );

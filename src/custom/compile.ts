@@ -7,7 +7,11 @@ import type {
   VariableBase,
   VariableDefinition,
 } from '../framework/types.js';
-import { isTableSelectVariable, isTextVariable } from '../framework/types.js';
+import {
+  isHeadingVariable,
+  isTableSelectVariable,
+  isTextVariable,
+} from '../framework/types.js';
 import type { CalculatorCatalog } from './catalog.js';
 import { localVariables } from './steps.js';
 import { globalVariableName, parseWirePath, STEP_VALUE_NAME } from './types.js';
@@ -122,6 +126,10 @@ function namespaceSubcalcVariable(
   definition: VariableDefinition,
   localNames: readonly string[],
 ): VariableDefinition {
+  // Heading variables don't need namespacing - just return them as-is.
+  if (isHeadingVariable(definition)) {
+    return definition;
+  }
   const name = globalVariableName(step.id, definition.name);
   const label = `${step.label}: ${definition.label}`;
   const stored = step.values[definition.name] ?? null;

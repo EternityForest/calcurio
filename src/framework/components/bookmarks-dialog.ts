@@ -97,7 +97,7 @@ export class BookmarksDialog extends LitElement {
                     >
                       Save current state
                     </label>
-                    <div class="calc-field-input">
+                    <div class="calc-field-input tool-bar">
                       <input
                         id=${`${this.titleId}-name`}
                         class="form-control calc-bookmark-name"

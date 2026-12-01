@@ -91,6 +91,12 @@ export const CATEGORY_MANIFEST = {
     description: 'Reference guides for useful knots.',
     load: () => import('./categories/knots/index.js'),
   },
+  structural: {
+    title: 'Structural',
+    description:
+      'Structural materials properties and fastener capacity calculations.',
+    load: () => import('./categories/structural/index.js'),
+  },
 } as const satisfies CategoryManifest;
 
 export type App = CalculatorApp<typeof CATEGORY_MANIFEST>;

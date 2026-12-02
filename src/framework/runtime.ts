@@ -1804,8 +1804,13 @@ export class CalculatorRuntime {
     if (binding === undefined) {
       return false;
     }
-    // Bound selects (those with a parent tableSelect) always follow their parent.
+    // Bound selects (those with a parent tableSelect) follow their parent.
     if (variable.tableSelect !== undefined) {
+      // A cleared parent leaves every linked value as a custom choice. Do not
+      // rewrite this select from the empty parent.
+      if (this.selectedKey(variable.tableSelect) === null) {
+        return false;
+      }
       const next = this.deriveSelectionKey(binding);
       const current = this.values[variable.name] ?? null;
       if (current === next) {
@@ -1970,9 +1975,11 @@ export class CalculatorRuntime {
   /**
    * Brute-force search for the single row matching every referencing field
    * that currently has a value. No matches or several matches select nothing.
-   * A lookup field that varies with another variable is skipped: its cell
-   * cannot be inverted from a single value. One that reads only at its
-   * standard point (no axis variable) still identifies a row.
+   * A linked select whose value is null is a custom choice and cannot match a
+   * row, so it blocks the selection. A lookup field that varies with another
+   * variable is skipped: its cell cannot be inverted from a single value. One
+   * that reads only at its standard point (no axis variable) still identifies
+   * a row.
    */
   private deriveSelectionKey(binding: TableSelectBinding): string | null {
     const selectField = this.selectFields.get(binding.variable.name);
@@ -1999,8 +2006,27 @@ export class CalculatorRuntime {
       return null;
     }
 
+    // A linked select has to match the row too. Null means the user cleared it
+    // to a custom value, which no row can reproduce.
+    const selectConstraints = (
+      this.selectFieldsBySelect.get(binding.variable.name) ?? []
+    ).map((select) => ({
+      select,
+      value: this.values[select.variable.name],
+    }));
+    if (selectConstraints.some(({ value }) => typeof value !== 'string')) {
+      return null;
+    }
+
     const matches = binding.table.rows.filter((row) => {
       if (!rowMatchesFilter(row, binding.variable.filter)) {
+        return false;
+      }
+      if (
+        !selectConstraints.every(
+          ({ select, value }) => textCell(row[select.column.key]) === value,
+        )
+      ) {
         return false;
       }
       return constraints.every(({ field, value }) => {
@@ -2167,9 +2193,10 @@ export class CalculatorRuntime {
   }
 
   /**
-   * A user edit of one table column makes the other derived columns stale.
+   * A user edit of one table column makes the other numeric columns stale.
    * Clear them and unpin the select so the edited value alone decides which
-   * row matches.
+   * row matches. Linked selects are left alone: a null select is a custom
+   * choice, and setting a field must not unset it.
    */
   private prepareTableFieldEdit(name: string, value: number | null): void {
     const binding = this.tableFields.get(name);
@@ -2189,18 +2216,13 @@ export class CalculatorRuntime {
       this.pinnedNames.delete(sibling.variable.name);
       this.missingNeeds.delete(sibling.variable.name);
     }
-    for (const sibling of this.selectFieldsBySelect.get(binding.selectName) ??
-      []) {
-      this.values[sibling.variable.name] = null;
-      this.pinnedNames.delete(sibling.variable.name);
-      this.missingNeeds.delete(sibling.variable.name);
-    }
   }
 
   /**
    * A user picks one row of a select that is driven by a parent select. When
-   * the parent no longer implies that row, clear the parent and everything it
-   * supplies so the hand-picked value stands as a custom choice.
+   * the parent no longer implies that row, clear the parent select so the
+   * hand-picked value stands as a custom choice. Linked fields keep their
+   * values; a cleared select only means they are custom.
    */
   private prepareSelectFieldEdit(name: string, key: string | null): void {
     const binding = this.selectFields.get(name);
@@ -2210,25 +2232,21 @@ export class CalculatorRuntime {
     if (this.deriveSelectFieldKey(binding) === key) {
       return;
     }
-    this.clearSelectDerived(binding.selectName);
+    this.clearSelectAncestors(binding.selectName);
   }
 
   /**
-   * Clears a select and every value derived from its row, unpinning them so
-   * the next recompute refills whatever the remaining inputs imply.
+   * Clears a select and every select above it in a bound-select chain,
+   * unpinning them so the next recompute can fill them again. Linked field
+   * variables are never touched: a null select means they are all custom.
    */
-  private clearSelectDerived(name: string): void {
-    this.values[name] = null;
-    this.pinnedNames.delete(name);
-    this.missingNeeds.delete(name);
-
-    for (const field of this.tableFieldsBySelect.get(name) ?? []) {
-      this.values[field.variable.name] = null;
-      this.pinnedNames.delete(field.variable.name);
-      this.missingNeeds.delete(field.variable.name);
-    }
-    for (const field of this.selectFieldsBySelect.get(name) ?? []) {
-      this.clearSelectDerived(field.variable.name);
+  private clearSelectAncestors(name: string): void {
+    let current: string | null = name;
+    while (current !== null) {
+      this.values[current] = null;
+      this.pinnedNames.delete(current);
+      this.missingNeeds.delete(current);
+      current = this.selectFields.get(current)?.selectName ?? null;
     }
   }
 

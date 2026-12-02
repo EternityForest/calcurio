@@ -1597,7 +1597,42 @@ describe('CalculatorRuntime select bound to a select', () => {
     calc.setSelection('chemistry', 'nimh');
     expect(calc.state['chemistry']).toBe('nimh');
     expect(calc.state['pack']).toBeNull();
-    expect(calc.state['cells']).toBeNull();
+    // The cell count from the cleared pack stays as a custom value.
+    expect(calc.state['cells']).toBe(6);
+    expect(calc.state['nominal']).toBeCloseTo(1.2, 9);
+    expect(calc.state['voltage']).toBeCloseTo(7.2, 9);
+  });
+
+  it('does not select a parent row from a field alone while a select is custom', () => {
+    const calc = runtime();
+    calc.setDisplayText('cells', '6');
+    expect(calc.state['pack']).toBeNull();
+    expect(calc.state['chemistry']).toBeNull();
+  });
+
+  it('selects a parent row only when the field and linked select match it', () => {
+    const calc = runtime();
+    calc.setSelection('chemistry', 'nimh');
+    calc.setDisplayText('cells', '1');
+    expect(calc.state['pack']).toBe('aa');
+    expect(calc.state['chemistry']).toBe('nimh');
+  });
+
+  it('keeps a linked select when a field is set to a non-matching value', () => {
+    const calc = runtime();
+    calc.setSelection('chemistry', 'nimh');
+    calc.setDisplayText('cells', '6');
+    expect(calc.state['chemistry']).toBe('nimh');
+    expect(calc.state['pack']).toBeNull();
+  });
+
+  it('keeps linked values when the parent select is cleared', () => {
+    const calc = runtime();
+    calc.setSelection('pack', 'nine-volt');
+    calc.setSelection('pack', '');
+    expect(calc.state['pack']).toBeNull();
+    expect(calc.state['chemistry']).toBe('alkaline');
+    expect(calc.state['cells']).toBe(6);
   });
 
   it('accepts a custom value before any parent row is chosen', () => {

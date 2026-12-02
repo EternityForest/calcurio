@@ -39,7 +39,6 @@ describe('battery state of charge', () => {
     expect(rt.state['packVoltage']).toBeCloseTo(3.55, 6);
   });
 
-
   it('divides a pack voltage by the cell count', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', 'lifepo4-12v-100ah');
@@ -47,13 +46,63 @@ describe('battery state of charge', () => {
     expect(rt.state['soc']).toBeCloseTo(75, 6);
   });
 
-  it('lets a custom chemistry clear the common battery', () => {
+  it('keeps the cell count when a custom chemistry clears the common battery', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', 'nine-volt');
     rt.setSelection('chemistry', 'nimh');
     expect(rt.state['chemistry']).toBe('nimh');
     expect(rt.state['commonBattery']).toBeNull();
+    // The cell count from the cleared common battery stays custom.
+    expect(rt.state['cells']).toBe(6);
+  });
+
+  it('does not select a common battery from the cell count alone', () => {
+    const rt = runtime();
+    rt.setDisplayText('cells', '4');
+    expect(rt.state['commonBattery']).toBeNull();
+    expect(rt.state['chemistry']).toBeNull();
+  });
+
+  it('keeps the cell count when a custom chemistry is chosen', () => {
+    const rt = runtime();
+    rt.setDisplayText('cells', '4');
+    rt.setSelection('chemistry', 'nimh');
+    expect(rt.state['chemistry']).toBe('nimh');
+    expect(rt.state['commonBattery']).toBeNull();
+    expect(rt.state['cells']).toBe(4);
+  });
+
+  it('keeps a chosen chemistry when a cell count is entered', () => {
+    const rt = runtime();
+    rt.setSelection('chemistry', 'lifepo4');
+    rt.setDisplayText('cells', '');
     expect(rt.state['cells']).toBeNull();
+    rt.setDisplayText('cells', '1');
+    expect(rt.state['chemistry']).toBe('lifepo4');
+    expect(rt.state['cells']).toBe(1);
+  });
+
+  it('selects a common battery when the chemistry and cell count match a row', () => {
+    const rt = runtime();
+    rt.setSelection('chemistry', 'lifepo4');
+    rt.setDisplayText('cells', '4');
+    expect(rt.state['commonBattery']).toBe('lifepo4-12v-100ah');
+  });
+
+  it('does not select a common battery when several rows match', () => {
+    const rt = runtime();
+    rt.setSelection('chemistry', 'alkaline');
+    expect(rt.state['cells']).toBe(1);
+    expect(rt.state['commonBattery']).toBeNull();
+  });
+
+  it('keeps linked values when the common battery is cleared', () => {
+    const rt = runtime();
+    rt.setSelection('commonBattery', 'lifepo4-12v-100ah');
+    rt.setSelection('commonBattery', '');
+    expect(rt.state['commonBattery']).toBeNull();
+    expect(rt.state['chemistry']).toBe('lifepo4');
+    expect(rt.state['cells']).toBe(4);
   });
 
   it('offers every chemistry to the chemistry select', () => {

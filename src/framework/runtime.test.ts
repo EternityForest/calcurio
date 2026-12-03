@@ -701,6 +701,23 @@ describe('computeState', () => {
     expect(runtime.canRunComputeState()).toBe(true);
   });
 
+  it('ignores headings when deciding whether a run can start', () => {
+    const definition: CalculatorDefinition = {
+      ...computeStateDefinition((state) => ({ ...state })),
+      variables: [
+        { kind: 'heading', name: 'group', label: 'Group' },
+        { name: 'a', label: 'A', unit: 'V' },
+        { name: 'b', label: 'B', unit: 'V' },
+        { name: 'sum', label: 'Sum', unit: 'V', computable: () => unchanged() },
+      ],
+    };
+    const runtime = new CalculatorRuntime(definition);
+    runtime.setDisplayText('a', '1');
+    expect(runtime.canRunComputeState()).toBe(false);
+    runtime.setDisplayText('b', '2');
+    expect(runtime.canRunComputeState()).toBe(true);
+  });
+
   it('never allows a run without computeState', () => {
     const runtime = new CalculatorRuntime(doublingDefinition());
     expect(runtime.canRunComputeState()).toBe(false);
@@ -1187,6 +1204,59 @@ describe('CalculatorRuntime equivalent variables', () => {
     calc.loadState({ shape: null, area: 1, diameter: 5, perimeter: null });
     expect(calc.state['area']).toBe(1);
     expect(calc.state['diameter']).toBe(5);
+  });
+});
+
+/**
+ * A definition where one member of an equivalent group is also computable,
+ * used to check that an equivalent fill survives its formula reporting
+ * missing inputs.
+ */
+function computableEquivalentDefinition(): CalculatorDefinition {
+  return {
+    id: 'computable-equivalent',
+    title: 'Computable equivalent',
+    variables: [
+      {
+        name: 'radius',
+        label: 'Radius',
+        unit: 'mm',
+        equivalent: { diameter: (radius: number) => radius * 2 },
+        computable: (state) => {
+          const area = state['area'];
+          return typeof area === 'number' && Number.isFinite(area)
+            ? Math.sqrt(area / Math.PI)
+            : missing(['area']);
+        },
+      },
+      {
+        name: 'diameter',
+        label: 'Diameter',
+        unit: 'mm',
+        equivalent: { radius: (diameter: number) => diameter / 2 },
+      },
+      {
+        name: 'area',
+        label: 'Area',
+        unit: 'mm^2',
+        computable: (state) => {
+          const radius = state['radius'];
+          return typeof radius === 'number' && Number.isFinite(radius)
+            ? Math.PI * radius * radius
+            : missing(['radius']);
+        },
+      },
+    ],
+  };
+}
+
+describe('CalculatorRuntime computable equivalent variables', () => {
+  it('keeps an equivalent fill when the computable reports missing', () => {
+    const calc = new CalculatorRuntime(computableEquivalentDefinition());
+    calc.setDisplayText('diameter', '4');
+    expect(calc.state['radius']).toBeCloseTo(2, 9);
+    expect(calc.state['area']).toBeCloseTo(Math.PI * 4, 9);
+    expect(calc.errors).toEqual([]);
   });
 });
 

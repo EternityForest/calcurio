@@ -134,8 +134,13 @@ it is left untouched. Because the conversions are a one-shot reflection rather
 than a formula solved from the state, they are applied before the refinement
 rounds and never drive them.
 
-A `computable` variable already derives its value from a formula, so it must
-not also declare `equivalent` variables.
+A `computable` variable may also join an equivalent group. Equivalents settle
+before the computables run, so a computable member is filled from a sibling
+when one holds a value, and its formula then keeps the value in step. When the
+formula reports `missing`, the usable value the group supplied is kept instead
+of being cleared. Group every form of the same quantity together — for example
+a circle's radius, diameter, circumference, and area — so entering any one
+value fills the rest and editing one clears the stale siblings.
 
 ### State-level calculators
 

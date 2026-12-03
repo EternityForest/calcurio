@@ -222,6 +222,12 @@ export class CalculatorRuntime {
     SelectFieldBinding[]
   >();
   private equivalentGroups: readonly (readonly string[])[] = [];
+  /**
+   * Members a recompute filled from an equivalent sibling. A computable member
+   * of a group reports `missing` when its own formula has no inputs yet; this
+   * set keeps the value equivalents supplied instead of clearing it.
+   */
+  private equivalentFilledNames = new Set<string>();
 
   /** Settings the variable list was built from. */
   private configValues: CalculatorConfig;
@@ -417,6 +423,10 @@ export class CalculatorRuntime {
       return false;
     }
     return this.variableList.every((variable) => {
+      // Group headings are display-only: they never hold a value.
+      if (isHeadingVariable(variable)) {
+        return true;
+      }
       if (this.isComputable(variable.name)) {
         return true;
       }
@@ -862,6 +872,7 @@ export class CalculatorRuntime {
   recompute(): void {
     this.errorMessages = [];
     this.missingNeeds.clear();
+    this.equivalentFilledNames.clear();
 
     this.applyTableLookups();
     this.applyEquivalents();
@@ -1624,6 +1635,7 @@ export class CalculatorRuntime {
             continue;
           }
 
+          this.equivalentFilledNames.add(targetName);
           const current = this.values[targetName] ?? null;
           // Skip if already equal (handle both number and string comparisons)
           if (typeof current === typeof next) {
@@ -1672,6 +1684,7 @@ export class CalculatorRuntime {
             continue;
           }
 
+          this.equivalentFilledNames.add(targetName);
           const current = this.values[targetName] ?? null;
           // Skip if already equal (handle both number and string comparisons)
           if (typeof current === typeof next) {
@@ -1722,6 +1735,22 @@ export class CalculatorRuntime {
     return changed;
   }
 
+  /**
+   * True when a `missing` result should leave an equivalent-filled value in
+   * place. The group supplied it during this recompute and it is a usable
+   * value, so solving the variable from another form must not erase it.
+   */
+  private keepEquivalentValue(name: string, kind: 'number' | 'text'): boolean {
+    if (!this.equivalentFilledNames.has(name)) {
+      return false;
+    }
+    const value = this.values[name];
+    if (kind === 'number') {
+      return typeof value === 'number' && Number.isFinite(value);
+    }
+    return typeof value === 'string';
+  }
+
   private computeNumber(
     name: string,
     variable: NumberVariableDefinition,
@@ -1745,6 +1774,9 @@ export class CalculatorRuntime {
 
     let next: CalcValue;
     if (isMissing(result)) {
+      if (this.keepEquivalentValue(name, 'number')) {
+        return false;
+      }
       this.missingNeeds.set(name, [...result.needs]);
       next = null;
     } else if (typeof result !== 'number' || !Number.isFinite(result)) {
@@ -1782,6 +1814,9 @@ export class CalculatorRuntime {
 
     let next: CalcValue;
     if (isMissing(result)) {
+      if (this.keepEquivalentValue(name, 'text')) {
+        return false;
+      }
       this.missingNeeds.set(name, [...result.needs]);
       next = null;
     } else if (typeof result !== 'string') {

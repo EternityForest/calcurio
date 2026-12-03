@@ -42,7 +42,7 @@ describe('battery state of charge', () => {
   it('divides a pack voltage by the cell count', () => {
     const rt = runtime();
     rt.setSelection('commonBattery', 'lifepo4-12v-100ah');
-    rt.setDisplayText('packVoltage', '13.32');
+    rt.setDisplayText('packVoltage', '11.696');
     expect(rt.state['soc']).toBeCloseTo(75, 6);
   });
 

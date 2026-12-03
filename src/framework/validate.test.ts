@@ -435,19 +435,26 @@ describe('validateCalculatorDefinition equivalent', () => {
     ).toThrow(CalculatorDefinitionError);
   });
 
-  it('rejects a computable variable that also declares equivalence', () => {
+  it('accepts a computable variable that also declares equivalence', () => {
     const definition = equivalentDefinition();
+    const area = definition.variables[0] as NumberVariableDefinition;
     const total = definition.variables[2] as NumberVariableDefinition;
     expect(() =>
       validateCalculatorDefinition({
         ...definition,
         variables: [
-          definition.variables[0]!,
+          {
+            ...area,
+            equivalent: {
+              ...area.equivalent,
+              total: (value: number) => value,
+            },
+          },
           definition.variables[1]!,
           { ...total, equivalent: { area: (value: number) => value } },
         ],
       }),
-    ).toThrow(CalculatorDefinitionError);
+    ).not.toThrow();
   });
 });
 

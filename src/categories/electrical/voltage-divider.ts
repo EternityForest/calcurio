@@ -50,6 +50,7 @@ function buildVariables(
       name: resistor,
       label: `R${index}`,
       unit: 'ohm',
+      defaultDisplayUnit: 'kohm',
       tableSelect: select,
       tableField: 'value',
       description: `Resistance ${index} in the divider chain.`,

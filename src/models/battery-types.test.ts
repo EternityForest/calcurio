@@ -59,14 +59,39 @@ describe('battery types table', () => {
   it('throws on an incomplete row', () => {
     expect(() => batteryTypeFrom({ voltage: 3.7 })).toThrow(/incomplete/);
   });
+
+  it('stores measured curves with more than five state-of-charge points', () => {
+    for (const id of ['lifepo4', 'sodium-nfpp', 'sodium-layered-oxide']) {
+      const type = chemistry(id);
+      const charges = new Set(
+        type.voltage?.points.map((point) => point.coords[0]),
+      );
+      expect(charges.size).toBeGreaterThan(5);
+    }
+  });
 });
 
 describe('cellVoltageAt', () => {
-  it('reads the reference curve at 25 °C', () => {
-    const type = chemistry('li-ion-nmc');
-    expect(cellVoltageAt(type, 0, 25)).toBeCloseTo(3.0, 6);
-    expect(cellVoltageAt(type, 50, 25)).toBeCloseTo(3.7, 6);
-    expect(cellVoltageAt(type, 100, 25)).toBeCloseTo(4.2, 6);
+  it('reads an off-grid point on a measured curve', () => {
+    const type = chemistry('sodium-nfpp');
+    expect(cellVoltageAt(type, 95, 25)).toBeCloseTo(3.227, 6);
+    expect(cellVoltageAt(type, 98, 25)).toBeCloseTo(3.265, 6);
+    const between = cellVoltageAt(type, 96, 25)!;
+    expect(between).toBeGreaterThan(cellVoltageAt(type, 95, 25)!);
+    expect(between).toBeLessThan(cellVoltageAt(type, 98, 25)!);
+  });
+
+  it('follows the measured NFPP 0.1 C curve into its knee', () => {
+    const type = chemistry('sodium-nfpp');
+    expect(cellVoltageAt(type, 100, 25)).toBeCloseTo(3.45, 6);
+    expect(cellVoltageAt(type, 50, 25)).toBeCloseTo(3.068, 6);
+    expect(cellVoltageAt(type, 5, 25)).toBeCloseTo(2.38, 6);
+  });
+
+  it('keeps the measured LFP plateau below three volts', () => {
+    const type = chemistry('lifepo4');
+    expect(cellVoltageAt(type, 100, 25)).toBeCloseTo(3.01, 6);
+    expect(cellVoltageAt(type, 50, 25)).toBeCloseTo(2.905, 6);
   });
 
   it('rises monotonically with charge', () => {

@@ -765,8 +765,9 @@ function declaresEquivalents(
  * Checks the map of equivalent variables. Each entry names another numeric
  * variable and the function that turns this variable's value into it. The
  * pair must be declared in both directions so the relationship is a clean
- * equivalence, and a computable variable, whose value already comes from a
- * formula, must not also declare one.
+ * equivalence. A computable variable may join a group as well: equivalents
+ * fill it from a sibling when one holds a value, and its computable keeps the
+ * value in step when it is solved from another form.
  */
 function validateEquivalent(
   where: string,
@@ -785,12 +786,6 @@ function validateEquivalent(
   ) {
     problems.push(`${where}: equivalent must be an object of variables.`);
     return;
-  }
-  if (variable.computable !== undefined) {
-    problems.push(
-      `${where}: a computable variable must not declare equivalent ` +
-        'variables.',
-    );
   }
 
   for (const [targetName, convert] of Object.entries(equivalent)) {

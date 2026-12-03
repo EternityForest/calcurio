@@ -1,10 +1,10 @@
 /**
  * Battery state of charge. Pick a chemistry and a cell count, or a common
- * battery that brings both in at once, then enter any one of state of charge,
- * cell voltage, or pack voltage to read the other two. The chemistry's voltage
- * curve is interpolated forwards for charge to voltage, and inverted by a
- * binary search for voltage to charge.
- * 
+ * battery that brings both in at once, then enter either state of charge or
+ * pack voltage to read the other. The chemistry's voltage curve is
+ * interpolated forwards for charge to voltage, and inverted by a binary
+ * search for voltage to charge.
+ *
  * Should NOT have cell voltage, capacity, or max discharge fields
  */
 
@@ -26,9 +26,9 @@ export const batteryStateOfCharge: CalculatorDefinition = {
   id: 'battery-state-of-charge',
   title: 'Battery state of charge',
   description:
-    'State of charge of a cell or pack from its resting voltage, and the ' +
-    'other way around. Pick a chemistry and cell count, or a common battery ' +
-    'to set both, then enter one of charge, cell voltage, or pack voltage.',
+    'State of charge of a cell or pack from its measured discharge voltage, ' +
+    'and the other way around. Pick a chemistry and cell count, or a common ' +
+    'battery to set both, then enter either charge or pack voltage.',
   variables: [
     {
       name: 'commonBattery',
@@ -44,7 +44,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       table: 'battery-types',
       tableSelect: 'commonBattery',
       tableField: 'chemistry',
-      description: 'Cell chemistry, which sets the resting voltage curve.',
+      description: 'Cell chemistry, which sets the measured voltage curve.',
     },
     {
       name: 'cells',
@@ -66,7 +66,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       label: 'Temperature',
       unit: 'degC',
       default: REFERENCE_TEMPERATURE,
-      description: 'Cell temperature, which shifts the resting voltage curve.',
+      description: 'Cell temperature, which shifts the voltage curve.',
     },
     {
       name: 'soc',
@@ -115,7 +115,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       unit: 'V',
       defaultDisplayUnit: 'V',
       settlingThreshold: 0.0001,
-      description: 'Resting voltage of the whole pack.',
+      description: 'Voltage of the whole pack under load.',
       validate: (state) => {
         const voltage = valueOf(state, 'packVoltage');
         return voltage !== null && voltage <= 0
@@ -162,7 +162,7 @@ export const batteryStateOfCharge: CalculatorDefinition = {
       cells: 4,
       temperature: 25,
       soc: 100,
-      packVoltage: 13.8,
+      packVoltage: 12.04,
     },
     {
       commonBattery: 'nine-volt',

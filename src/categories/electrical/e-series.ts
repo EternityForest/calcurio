@@ -17,25 +17,25 @@ interface Series {
 }
 
 /** E3: the three-value series, the coarsest tolerance (about ±20%). */
-const E3: readonly number[] = [1.0, 2.2, 4.7];
+export const E3_MANTISSAS: readonly number[] = [1.0, 2.2, 4.7];
 /** E6: about ±10%. */
-const E6: readonly number[] = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8];
+export const E6_MANTISSAS: readonly number[] = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8];
 /** E12: about ±5%. */
-const E12: readonly number[] = [
+export const E12_MANTISSAS: readonly number[] = [
   1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2,
 ];
 /** E24: about ±1%, and the union of every series below it. */
-const E24: readonly number[] = [
-  1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6,
-  3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1,
+export const E24_MANTISSAS: readonly number[] = [
+  1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9,
+  4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1,
 ];
 
 /** Smallest series first, so membership resolves to the tightest tolerance. */
 const SERIES: readonly Series[] = [
-  { id: 'E3', mantissas: E3 },
-  { id: 'E6', mantissas: E6 },
-  { id: 'E12', mantissas: E12 },
-  { id: 'E24', mantissas: E24 },
+  { id: 'E3', mantissas: E3_MANTISSAS },
+  { id: 'E6', mantissas: E6_MANTISSAS },
+  { id: 'E12', mantissas: E12_MANTISSAS },
+  { id: 'E24', mantissas: E24_MANTISSAS },
 ];
 
 const MANTISSA_TOLERANCE = 1e-9;
@@ -80,6 +80,11 @@ function formatSI(value: number): string {
   return trimDecimal(value);
 }
 
+/** Formats a preferred value with an SI prefix, such as 4700 as "4.7k". */
+export function formatPreferredValue(value: number): string {
+  return formatSI(value);
+}
+
 interface SeriesTableOptions {
   readonly id: string;
   readonly title: string;
@@ -103,7 +108,7 @@ function buildSeriesTable(options: SeriesTableOptions): TableDefinition {
   const rows: TableRow[] = [];
   for (let decade = minDecade; decade <= maxDecade; decade += 1) {
     const scale = 10 ** decade;
-    for (const mantissa of E24) {
+    for (const mantissa of E24_MANTISSAS) {
       const value = mantissa * scale;
       if (
         value < options.minValue * (1 - MANTISSA_TOLERANCE) ||

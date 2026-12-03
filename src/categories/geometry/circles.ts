@@ -1,25 +1,47 @@
 import { missing } from '../../framework/missing.js';
 import type { CalcState, CalculatorDefinition } from '../../framework/types.js';
 
+const PI = Math.PI;
+
 function numberOrNull(state: Readonly<CalcState>, name: string): number | null {
   const value = state[name];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function needs(state: Readonly<CalcState>, names: readonly string[]): string[] {
-  return names.filter((name) => numberOrNull(state, name) === null);
+/**
+ * Every circle measurement is another way to describe the same circle, so the
+ * four form one equivalent group: entering any one value fills the rest.
+ * Conversions route through the radius, the simplest shared form.
+ */
+const toRadius = {
+  diameter: (value: number) => value / 2,
+  circumference: (value: number) => value / (2 * PI),
+  area: (value: number) => Math.sqrt(value / PI),
+};
+
+const fromRadius = {
+  diameter: (value: number) => 2 * value,
+  circumference: (value: number) => 2 * PI * value,
+  area: (value: number) => PI * value * value,
+};
+
+type RadiusForm = keyof typeof toRadius;
+
+/** Converts between two non-radius forms by routing through the radius. */
+function between(source: RadiusForm, target: RadiusForm) {
+  return (value: number) => fromRadius[target](toRadius[source](value));
 }
 
 /**
- * Circle geometry. Enter a radius, diameter, area, or circumference and
- * Calculate the others.
+ * Circle geometry. Enter a radius, diameter, area, or circumference and the
+ * rest fill in from it.
  */
 export const circles: CalculatorDefinition = {
   id: 'circles',
   title: 'Circles',
   description:
     'Relate the radius, diameter, area, and circumference of a circle. ' +
-    'Enter any one value, then Calculate the rest.',
+    'Enter any one value and the others fill in.',
   variables: [
     {
       name: 'radius',
@@ -33,22 +55,17 @@ export const circles: CalculatorDefinition = {
           ? 'Radius cannot be negative.'
           : undefined;
       },
+      equivalent: {
+        diameter: fromRadius.diameter,
+        circumference: fromRadius.circumference,
+        area: fromRadius.area,
+      },
       computable: (state) => {
         const area = numberOrNull(state, 'area');
-        if (area !== null) {
-          if (area < 0) {
-            return missing(['area']);
-          }
-          return Math.sqrt(area / Math.PI);
+        if (area === null || area < 0) {
+          return missing(['area']);
         }
-        const circumference = numberOrNull(state, 'circumference');
-        if (circumference !== null) {
-          if (circumference < 0) {
-            return missing(['circumference']);
-          }
-          return circumference / (2 * Math.PI);
-        }
-        return missing(needs(state, ['diameter', 'area', 'circumference']));
+        return Math.sqrt(area / PI);
       },
     },
     {
@@ -63,22 +80,10 @@ export const circles: CalculatorDefinition = {
           ? 'Diameter cannot be negative.'
           : undefined;
       },
-      computable: (state) => {
-        const area = numberOrNull(state, 'area');
-        if (area !== null) {
-          if (area < 0) {
-            return missing(['area']);
-          }
-          return 2 * Math.sqrt(area / Math.PI);
-        }
-        const circumference = numberOrNull(state, 'circumference');
-        if (circumference !== null) {
-          if (circumference < 0) {
-            return missing(['circumference']);
-          }
-          return circumference / Math.PI;
-        }
-        return missing(needs(state, ['radius', 'area', 'circumference']));
+      equivalent: {
+        radius: toRadius.diameter,
+        circumference: between('diameter', 'circumference'),
+        area: between('diameter', 'area'),
       },
     },
     {
@@ -93,29 +98,17 @@ export const circles: CalculatorDefinition = {
           ? 'Area cannot be negative.'
           : undefined;
       },
+      equivalent: {
+        radius: toRadius.area,
+        diameter: between('area', 'diameter'),
+        circumference: between('area', 'circumference'),
+      },
       computable: (state) => {
         const radius = numberOrNull(state, 'radius');
-        if (radius !== null) {
-          if (radius < 0) {
-            return missing(['radius']);
-          }
-          return Math.PI * radius * radius;
+        if (radius === null || radius < 0) {
+          return missing(['radius']);
         }
-        const diameter = numberOrNull(state, 'diameter');
-        if (diameter !== null) {
-          if (diameter < 0) {
-            return missing(['diameter']);
-          }
-          return (Math.PI * diameter * diameter) / 4;
-        }
-        const circumference = numberOrNull(state, 'circumference');
-        if (circumference !== null) {
-          if (circumference < 0) {
-            return missing(['circumference']);
-          }
-          return (circumference * circumference) / (4 * Math.PI);
-        }
-        return missing(needs(state, ['radius', 'diameter', 'circumference']));
+        return PI * radius * radius;
       },
     },
     {
@@ -130,29 +123,10 @@ export const circles: CalculatorDefinition = {
           ? 'Circumference cannot be negative.'
           : undefined;
       },
-      computable: (state) => {
-        const radius = numberOrNull(state, 'radius');
-        if (radius !== null) {
-          if (radius < 0) {
-            return missing(['radius']);
-          }
-          return 2 * Math.PI * radius;
-        }
-        const diameter = numberOrNull(state, 'diameter');
-        if (diameter !== null) {
-          if (diameter < 0) {
-            return missing(['diameter']);
-          }
-          return Math.PI * diameter;
-        }
-        const area = numberOrNull(state, 'area');
-        if (area !== null) {
-          if (area < 0) {
-            return missing(['area']);
-          }
-          return 2 * Math.PI * Math.sqrt(area / Math.PI);
-        }
-        return missing(needs(state, ['radius', 'diameter', 'area']));
+      equivalent: {
+        radius: toRadius.circumference,
+        diameter: between('circumference', 'diameter'),
+        area: between('circumference', 'area'),
       },
     },
   ],
@@ -160,8 +134,8 @@ export const circles: CalculatorDefinition = {
     {
       radius: 2,
       diameter: 4,
-      area: Math.PI * 4,
-      circumference: 4 * Math.PI,
+      area: PI * 4,
+      circumference: 4 * PI,
     },
   ],
 };

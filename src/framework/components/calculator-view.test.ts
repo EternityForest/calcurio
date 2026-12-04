@@ -670,4 +670,31 @@ describe('CalculatorView links', () => {
     expect(action.bookmark.state['value']).toBe(7);
     expect(action.bookmark.units['value']).toBe('V');
   });
+
+  it('shows a familiar comparison under a numeric field', async () => {
+    const definition: CalculatorDefinition = {
+      id: 'mass',
+      title: 'Mass',
+      description: 'A mass.',
+      variables: [
+        {
+          name: 'mass',
+          label: 'Mass',
+          unit: 'kg',
+          defaultDisplayUnit: 'lb',
+          default: 3.628739,
+        },
+      ],
+    };
+    const view = await mount(new CalculatorRuntime(definition), null);
+    const comparison = view.querySelector('.calc-field-comparison');
+    expect(comparison).not.toBeNull();
+    expect(comparison?.textContent).toContain('Mass of one gallon');
+    expect(comparison?.textContent).toContain('lb');
+
+    view.scaleComparisons = false;
+    view.requestUpdate();
+    await view.updateComplete;
+    expect(view.querySelector('.calc-field-comparison')).toBeNull();
+  });
 });

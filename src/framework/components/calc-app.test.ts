@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CalculatorApp } from '../app.js';
+import { SETTINGS_STORAGE_KEY } from '../settings.js';
 import type {
   CalculatorDefinition,
   CategoryManifest,
@@ -400,5 +401,89 @@ describe('CalcApp calculator links', () => {
     button(element, 'back').click();
     await element.updateComplete;
     expect(element.textContent).toContain('Source');
+  });
+
+  it('opens settings and persists the scale comparison preference', async () => {
+    window.localStorage.removeItem(SETTINGS_STORAGE_KEY);
+    const mass: CalculatorDefinition = {
+      id: 'mass',
+      title: 'Mass',
+      description: 'A mass.',
+      variables: [
+        {
+          name: 'mass',
+          label: 'Mass',
+          unit: 'kg',
+          defaultDisplayUnit: 'lb',
+          default: 3.628739,
+        },
+      ],
+    };
+
+    try {
+      const element = await mount({
+        basic: {
+          title: 'Basic',
+          description: 'Basic calculators.',
+          load: async () => moduleWith(mass),
+        },
+      });
+
+      button(element, 'settings').click();
+      await element.updateComplete;
+      expect(element.textContent).toContain('Scale comparisons');
+      expect(window.location.hash).toBe('#/settings');
+
+      const checkbox = element.querySelector<HTMLInputElement>(
+        '[data-testid="setting-scale-comparisons"]',
+      );
+      if (checkbox === null) {
+        throw new Error('Missing scale comparison setting.');
+      }
+      expect(checkbox.checked).toBe(true);
+
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new Event('change'));
+      await element.updateComplete;
+      expect(
+        JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? 'null'),
+      ).toEqual({ scaleComparisons: false });
+
+      button(element, 'back').click();
+      await element.updateComplete;
+      button(element, 'category-basic').click();
+      await vi.waitFor(() => {
+        expect(
+          element.querySelector('[data-testid="calculator-mass"]'),
+        ).not.toBeNull();
+      });
+      button(element, 'calculator-mass').click();
+      await element.updateComplete;
+
+      const calculator = element.querySelector('calc-calculator');
+      expect(
+        (calculator as { scaleComparisons?: boolean } | null)
+          ?.scaleComparisons,
+      ).toBe(false);
+      expect(element.querySelector('.calc-field-comparison')).toBeNull();
+
+      document.body.replaceChildren();
+      const reloaded = await mount({
+        basic: {
+          title: 'Basic',
+          description: 'Basic calculators.',
+          load: async () => moduleWith(mass),
+        },
+      });
+      button(reloaded, 'settings').click();
+      await reloaded.updateComplete;
+      expect(
+        reloaded.querySelector<HTMLInputElement>(
+          '[data-testid="setting-scale-comparisons"]',
+        )?.checked,
+      ).toBe(false);
+    } finally {
+      window.localStorage.removeItem(SETTINGS_STORAGE_KEY);
+    }
   });
 });

@@ -59,6 +59,16 @@ export class CustomStorageError extends Error {
 }
 
 /**
+ * Raised when application settings cannot be stored or read back.
+ */
+export class SettingsStorageError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'SettingsStorageError';
+  }
+}
+
+/**
  * Raised when user-added table rows cannot be stored or read back.
  */
 export class TableRowsStorageError extends Error {

@@ -609,6 +609,20 @@ export class CalculatorRuntime {
     return [...(this.choicesByVariable.get(name) ?? [])];
   }
 
+  /** Value converted to its display unit, or null when it has no number. */
+  displayValueFor(name: string): number | null {
+    const variable = this.requireVariable(name);
+    if (!isNumberVariable(variable)) {
+      return null;
+    }
+    const value = this.values[name];
+    if (typeof value !== 'number') {
+      return null;
+    }
+    const displayUnit = this.displayUnitFor(name) ?? variable.unit;
+    return convertUnit(value, variable.unit, displayUnit);
+  }
+
   /** Value converted to its display unit and formatted for the field. */
   formattedValue(name: string): string {
     const variable = this.requireVariable(name);

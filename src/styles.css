@@ -325,6 +325,25 @@ calc-variable-field{
   text-wrap: pretty;
 }
 
+.calc-field-comparison {
+  color: var(--muted-fg, #6b7280);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.calc-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.calc-settings .calc-config-field {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
 .calc-errors {
   color: var(--red, #b00020);
   font-size: 0.85rem;

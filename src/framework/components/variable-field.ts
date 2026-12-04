@@ -38,6 +38,8 @@ export interface NumberFieldModel extends FieldBase {
   readonly unitChoices: readonly UnitSymbol[];
   /** Whether this value can be plotted on the X axis of a graph. */
   readonly plottable: boolean;
+  /** Familiar real-world comparison shown under the input, when one matches. */
+  readonly comparison?: string;
 }
 
 /** A dropdown that selects one row of a table. */
@@ -174,6 +176,13 @@ export class VariableField extends LitElement {
             : model.kind === 'text'
               ? this.renderTextInput(model)
               : this.renderNumberInput(model)
+        }
+        ${
+          model.kind === 'number' && model.comparison !== undefined
+            ? html`<p class="help calc-field-comparison">
+                ${model.comparison}
+              </p>`
+            : nothing
         }
         ${
           model.description === ''

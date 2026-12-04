@@ -2,6 +2,11 @@ import { html, LitElement, nothing } from 'lit';
 import type { TemplateResult } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { BookmarkStore, browserLocalStorage } from '../bookmarks.js';
+import {
+  DEFAULT_SETTINGS,
+  SettingsStore,
+  type AppSettings,
+} from '../settings.js';
 import type {
   CalculatorApp,
   CategoryHandle,
@@ -81,6 +86,7 @@ interface CalculatorRouteInitial {
 
 type View =
   | { readonly kind: 'categories' }
+  | { readonly kind: 'settings' }
   | { readonly kind: 'category'; readonly categoryId: string }
   | CalculatorRoute
   | {
@@ -101,6 +107,9 @@ function parseHash(hash: string): View | null {
 
   if (hash.startsWith('/')) {
     hash = hash.slice(1);
+  }
+  if (hash === 'settings') {
+    return { kind: 'settings' };
   }
   const parts = hash.split('/');
   if (parts.length < 2) return null;
@@ -144,6 +153,8 @@ function viewToHash(view: View): string {
   switch (view.kind) {
     case 'categories':
       return '#';
+    case 'settings':
+      return '#/settings';
     case 'category':
       return `#/category/${view.categoryId}`;
     case 'calculator':
@@ -173,6 +184,8 @@ export class CalcApp extends LitElement {
   private loadError = '';
   private bookmarkStore: BookmarkStore | null = null;
   private tableRowStore: TableRowStore | null = null;
+  private settingsStore: SettingsStore | null = null;
+  private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private bookmarksInitialized = false;
   private readonly runtimes = new Map<string, CachedRuntime>();
   /** Views whose one-time initial config/state has already been applied. */
@@ -192,6 +205,8 @@ export class CalcApp extends LitElement {
       const storage = browserLocalStorage();
       this.bookmarkStore = storage === null ? null : new BookmarkStore(storage);
       this.tableRowStore = storage === null ? null : new TableRowStore(storage);
+      this.settingsStore = storage === null ? null : new SettingsStore(storage);
+      this.settings = this.loadSettings();
     }
     // Initialise history from the current hash.
     const initialView = parseHash(window.location.hash);
@@ -202,14 +217,13 @@ export class CalcApp extends LitElement {
       this.history.push(initialView);
       this.view = initialView;
       // Trigger lazy loading for the category behind a deep-linked view.
-      const categoryId =
-        initialView.kind === 'category'
-          ? initialView.categoryId
-          : initialView.categoryId;
-      if (this.app !== undefined) {
-        void this.loadCategory(categoryId);
-      } else {
-        this.pendingCategoryId = categoryId;
+      if ('categoryId' in initialView) {
+        const categoryId = initialView.categoryId;
+        if (this.app !== undefined) {
+          void this.loadCategory(categoryId);
+        } else {
+          this.pendingCategoryId = categoryId;
+        }
       }
     } else {
       this.history.push(initialView ?? { kind: 'categories' });
@@ -284,6 +298,9 @@ export class CalcApp extends LitElement {
     if (this.view.kind === 'categories') {
       return 'Calculators';
     }
+    if (this.view.kind === 'settings') {
+      return 'Settings';
+    }
     const handle = app.categories[this.view.categoryId];
     return handle?.title ?? 'Calculators';
   }
@@ -311,6 +328,8 @@ export class CalcApp extends LitElement {
     switch (this.view.kind) {
       case 'categories':
         return this.renderCategories(app);
+      case 'settings':
+        return this.renderSettings();
       case 'category':
         return this.renderCategory(app, this.view.categoryId);
       case 'calculator':
@@ -360,6 +379,40 @@ export class CalcApp extends LitElement {
         >
       </p>
       <div class="calc-tiles">${tiles}</div>
+      <h3 class="calc-section-title">App</h3>
+      <div class="calc-tiles">
+        <button
+          class="card calc-tile"
+          type="button"
+          data-testid="settings"
+          @click=${this.openSettings}
+        >
+          <strong>Settings</strong>
+          <span class="help">Choose how values are shown across calculators.</span>
+        </button>
+      </div>
+    `;
+  }
+
+  private renderSettings(): TemplateResult {
+    const scaleComparisons = this.settings.scaleComparisons;
+    return html`
+      <div class="calc-settings">
+        <h3 class="calc-section-title">Display</h3>
+        <label class="calc-config-field">
+          <span class="calc-config-label">Scale comparisons</span>
+          <input
+            type="checkbox"
+            data-testid="setting-scale-comparisons"
+            ?checked=${scaleComparisons}
+            @change=${this.handleScaleComparisonsChange}
+          />
+        </label>
+        <p class="help calc-field-help">
+          Show a familiar everyday object with a similar size beneath numeric
+          inputs when one is close to the value you entered.
+        </p>
+      </div>
     `;
   }
 
@@ -564,6 +617,7 @@ export class CalcApp extends LitElement {
         .runtime=${runtime}
         .globalId=${registered.globalId}
         .bookmarks=${this.bookmarkStore}
+        .scaleComparisons=${this.settings.scaleComparisons}
         .onNavigate=${this.handleNavigate}
       ></calc-calculator>
     `;
@@ -711,6 +765,41 @@ export class CalcApp extends LitElement {
     this.requestUpdate();
     void this.loadCategory(categoryId);
   }
+
+  private readonly openSettings = (): void => {
+    this.pushView({ kind: 'settings' });
+  };
+
+  private loadSettings(): AppSettings {
+    const store = this.settingsStore;
+    if (store === null) {
+      return { ...DEFAULT_SETTINGS };
+    }
+    try {
+      return store.load();
+    } catch (error) {
+      console.error(error);
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  private readonly handleScaleComparisonsChange = (event: Event): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    const settings: AppSettings = {
+      ...this.settings,
+      scaleComparisons: target.checked,
+    };
+    try {
+      this.settings = this.settingsStore?.save(settings) ?? settings;
+    } catch (error) {
+      console.error(error);
+      this.settings = settings;
+    }
+    this.requestUpdate();
+  };
 
   private openCalculator(
     categoryId: string,

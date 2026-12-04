@@ -3,14 +3,17 @@ import type { PropertyValues, TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { BookmarkStore } from '../bookmarks.js';
+import { getCloseMeasurements } from '../common-measurements.js';
 import { errorMessage } from '../errors.js';
+import { formatNumber } from '../format.js';
 import type { OutputDisplayItem } from '../output.js';
 import type { CalculatorRuntime, ValueUpdateResult } from '../runtime.js';
-import type { UnitSymbol } from '../units.js';
+import { toUnicodeDisplay, type UnitSymbol } from '../units.js';
 import type {
   CalculatorLink,
   CalculatorLinkAction,
   ConfigFieldDefinition,
+  NumberVariableDefinition,
   VariableDefinition,
 } from '../types.js';
 import { isHeadingVariable, isTableSelectVariable, isTextVariable } from '../types.js';
@@ -32,12 +35,15 @@ export class CalculatorView extends LitElement {
     globalId: { attribute: true },
     bookmarks: { attribute: false },
     onNavigate: { attribute: false },
+    scaleComparisons: { attribute: false },
   };
 
   declare runtime: CalculatorRuntime | undefined;
   declare globalId: string | undefined;
   declare bookmarks: BookmarkStore | null | undefined;
   declare onNavigate?: (action: CalculatorLinkAction) => void;
+  /** Whether numeric fields show familiar real-world comparisons. */
+  declare scaleComparisons: boolean;
 
   private unsubscribe: (() => void) | null = null;
   private status = '';
@@ -280,6 +286,7 @@ export class CalculatorView extends LitElement {
       `;
     }
 
+    const comparison = this.comparisonFor(runtime, variable);
     const model: FieldModel = {
       ...base,
       kind: 'number',
@@ -291,6 +298,7 @@ export class CalculatorView extends LitElement {
         !runMode &&
         runtime.isEditable(name) &&
         runtime.graphTargets(name).length > 0,
+      ...(comparison === undefined ? {} : { comparison }),
     };
 
     return html`
@@ -305,6 +313,33 @@ export class CalculatorView extends LitElement {
           this.handleSetterButton(runtime, name, index)}
       ></calc-variable-field>
     `;
+  }
+
+  /**
+   * Builds the "familiar thing: value" hint shown under a numeric field. The
+   * nearest reference quantity wins; nothing is shown when comparisons are
+   * disabled or no table covers the field's measurement kind.
+   */
+  private comparisonFor(
+    runtime: CalculatorRuntime,
+    variable: NumberVariableDefinition,
+  ): string | undefined {
+    if (this.scaleComparisons === false) {
+      return undefined;
+    }
+    const value = runtime.displayValueFor(variable.name);
+    if (value === null) {
+      return undefined;
+    }
+    const unit = runtime.displayUnitFor(variable.name) ?? variable.unit;
+    const match = getCloseMeasurements(unit, value, { limit: 1 })[0];
+    if (match === undefined) {
+      return undefined;
+    }
+    return (
+      `${match.name}: ${formatNumber(match.value)}` +
+      `${toUnicodeDisplay(match.unit)}`
+    );
   }
 
   /** Applies a row choice and reports the failure inline when rejected. */

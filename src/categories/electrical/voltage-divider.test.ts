@@ -62,4 +62,45 @@ describe('Voltage divider', () => {
     expect(calc.state['vout_2']).toBeCloseTo(6, 9);
     expect(calc.errors).toEqual([]);
   });
+
+  it('lowers a loaded tap without changing the ratio', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setSelection('r1Select', '1k');
+    calc.setSelection('r2Select', '1k');
+    calc.setDisplayText('vin', '10');
+    calc.setDisplayText('load_1', '1');
+    // 2 Vout/1k = 10/1k - 1mA => Vout = 4.5 V.
+    expect(calc.state['vout_1']).toBeCloseTo(4.5, 9);
+    expect(calc.state['ratio_1']).toBeCloseTo(0.5, 9);
+    expect(calc.errors).toEqual([]);
+  });
+
+  it('raises a tap when a negative load injects current', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setSelection('r1Select', '1k');
+    calc.setSelection('r2Select', '1k');
+    calc.setDisplayText('vin', '10');
+    calc.setDisplayText('load_1', '-1');
+    // 2 Vout/1k = 10/1k + 1mA => Vout = 5.5 V.
+    expect(calc.state['vout_1']).toBeCloseTo(5.5, 9);
+    expect(calc.state['ratio_1']).toBeCloseTo(0.5, 9);
+    expect(calc.errors).toEqual([]);
+  });
+
+  it('solves every tap of a loaded three-resistor chain', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setConfig({ nResistors: 3 });
+    calc.setSelection('r1Select', '1k');
+    calc.setSelection('r2Select', '1k');
+    calc.setSelection('r3Select', '1k');
+    calc.setDisplayText('vin', '12');
+    calc.setDisplayText('load_1', '1');
+    calc.setDisplayText('load_2', '1');
+    // Node equations: 2V1 - V2 = 11 and -V1 + 2V2 = -1.
+    expect(calc.state['vout_1']).toBeCloseTo(7, 9);
+    expect(calc.state['vout_2']).toBeCloseTo(3, 9);
+    expect(calc.state['ratio_1']).toBeCloseTo(2 / 3, 9);
+    expect(calc.state['ratio_2']).toBeCloseTo(1 / 3, 9);
+    expect(calc.errors).toEqual([]);
+  });
 });

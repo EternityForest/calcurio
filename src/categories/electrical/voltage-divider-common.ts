@@ -66,6 +66,11 @@ export function outputName(index: number): string {
   return `vout_${index}`;
 }
 
+/** Name of the load current at tap 1..N-1. */
+export function loadCurrentName(index: number): string {
+  return `load_${index}`;
+}
+
 /** Name of the divider ratio at tap 1..N-1. */
 export function ratioName(index: number): string {
   return `ratio_${index}`;

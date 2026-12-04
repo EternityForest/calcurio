@@ -468,6 +468,7 @@ describe('CalcApp calculator links', () => {
       expect(element.querySelector('.calc-field-comparison')).toBeNull();
 
       document.body.replaceChildren();
+      window.location.hash = '#';
       const reloaded = await mount({
         basic: {
           title: 'Basic',

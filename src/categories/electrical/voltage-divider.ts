@@ -1,4 +1,4 @@
-import { missing } from '../../framework/missing.js';
+import { isMissing, missing } from '../../framework/missing.js';
 import type {
   CalcState,
   CalculatorConfig,
@@ -10,6 +10,7 @@ import type {
 import {
   dividerResistorCount,
   finiteStateNumber,
+  loadCurrentName,
   outputName,
   pickUnits,
   ratioName,
@@ -19,6 +20,62 @@ import {
   MAX_DIVIDER_RESISTORS,
   MIN_DIVIDER_RESISTORS,
 } from './voltage-divider-common.js';
+
+/**
+ * Solves the loaded series chain for the voltage at every tap. Tap 0 is the
+ * input and tap N is ground; a positive load draws current out of its tap.
+ */
+function tapVoltages(
+  state: Readonly<CalcState>,
+  count: number,
+): readonly number[] | ReturnType<typeof missing> {
+  const vin = finiteStateNumber(state, 'vin');
+  if (vin === null) {
+    return missing(['vin']);
+  }
+
+  const conductance: number[] = [];
+  for (let resistor = 1; resistor <= count; resistor += 1) {
+    const value = finiteStateNumber(state, resistorName(resistor));
+    if (value === null) {
+      return missing([resistorName(resistor)]);
+    }
+    if (value <= 0) {
+      return missing([]);
+    }
+    conductance.push(1 / value);
+  }
+
+  const tapCount = count - 1;
+  const lower: number[] = [];
+  const diagonal: number[] = [];
+  const upper: number[] = [];
+  const right: number[] = [];
+  for (let node = 1; node < count; node += 1) {
+    const above = conductance[node - 1]!;
+    const below = conductance[node]!;
+    const load = finiteStateNumber(state, loadCurrentName(node)) ?? 0;
+    lower.push(node > 1 ? -above : 0);
+    diagonal.push(above + below);
+    upper.push(node < tapCount ? -below : 0);
+    right.push(-load + (node === 1 ? vin * above : 0));
+  }
+
+  // Thomas algorithm for the tridiagonal conductance system.
+  for (let position = 1; position < tapCount; position += 1) {
+    const factor = lower[position]! / diagonal[position - 1]!;
+    diagonal[position] = diagonal[position]! - factor * upper[position - 1]!;
+    right[position] = right[position]! - factor * right[position - 1]!;
+  }
+  const voltages: number[] = new Array<number>(tapCount);
+  let next = right[tapCount - 1]! / diagonal[tapCount - 1]!;
+  voltages[tapCount - 1] = next;
+  for (let position = tapCount - 2; position >= 0; position -= 1) {
+    next = (right[position]! - upper[position]! * next) / diagonal[position]!;
+    voltages[position] = next;
+  }
+  return voltages;
+}
 
 /** Builds the variable list for an N-resistor series divider. */
 function buildVariables(
@@ -57,7 +114,7 @@ function buildVariables(
     });
   }
 
-  // Output voltages at each tap, measured to ground.
+  // Output voltages and load currents at each tap, measured to ground.
   for (let index = 1; index < count; index += 1) {
     const output = outputName(index);
     vars.push({
@@ -65,19 +122,48 @@ function buildVariables(
       name: `output${index}Heading`,
       label: `Output ${index}`,
       description:
-        `Voltage at the tap between R${index} and R${index + 1}.`,
+        `Voltage and load current at the tap between R${index} and ` +
+        `R${index + 1}.`,
     });
     vars.push({
       name: output,
       label: `Output ${index} voltage`,
       unit: 'V',
       description:
-        `Voltage at the tap between R${index} and ` + `R${index + 1}.`,
+        `Voltage at the tap between R${index} and R${index + 1}, ` +
+        'after accounting for the load current at that tap.',
       computable: (state: Readonly<CalcState>) => {
-        const vin = finiteStateNumber(state, 'vin');
-        if (vin === null) {
-          return missing(['vin']);
+        const voltages = tapVoltages(state, count);
+        if (isMissing(voltages)) {
+          return voltages;
         }
+        return voltages[index - 1]!;
+      },
+    });
+    vars.push({
+      name: loadCurrentName(index),
+      label: `Output ${index} load current`,
+      unit: 'A',
+      defaultDisplayUnit: 'mA',
+      description:
+        `Current drawn by the load at output ${index}. Positive draws ` +
+        'current out of the tap; negative injects current into it. Leave ' +
+        'blank or zero for no load.',
+    });
+  }
+
+  // Divider ratios at each tap. These depend only on the resistor values.
+  for (let index = 1; index < count; index += 1) {
+    vars.push({
+      name: ratioName(index),
+      label: `Divider ratio ${index}`,
+      unit: '1',
+      editable: false,
+      description:
+        `Fraction of the input voltage appearing at output ${index} with ` +
+        'no load current. A load changes the real output voltage but not ' +
+        'this ratio.',
+      computable: (state: Readonly<CalcState>) => {
         let total = 0;
         let below = 0;
         for (let resistor = 1; resistor <= count; resistor += 1) {
@@ -93,31 +179,7 @@ function buildVariables(
         if (total === 0) {
           return missing([]);
         }
-        return (vin * below) / total;
-      },
-    });
-  }
-
-  // Divider ratios at each tap.
-  for (let index = 1; index < count; index += 1) {
-    const output = outputName(index);
-    vars.push({
-      name: ratioName(index),
-      label: `Divider ratio ${index}`,
-      unit: '1',
-      editable: false,
-      description:
-        `Fraction of the input voltage appearing at output ` + `${index}.`,
-      computable: (state: Readonly<CalcState>) => {
-        const value = finiteStateNumber(state, output);
-        const vin = finiteStateNumber(state, 'vin');
-        if (value === null || vin === null || vin === 0) {
-          return missing([
-            ...(value === null ? [output] : []),
-            ...(vin === null || vin === 0 ? ['vin'] : []),
-          ]);
-        }
-        return value / vin;
+        return below / total;
       },
     });
   }
@@ -156,7 +218,8 @@ function designFromCurrentDivider(
 /**
  * Resistor divider with N resistors. Each resistor can be typed directly or
  * chosen from the E-series tables. The output voltages at each tap point
- * follow from the input voltage and the resistor chain.
+ * follow from the input voltage, the resistor chain, and any load current
+ * drawn from the tap.
  */
 export const voltageDivider: CalculatorDefinition = {
   id: 'voltage-divider',
@@ -164,7 +227,9 @@ export const voltageDivider: CalculatorDefinition = {
   description:
     'Multi-resistor divider. Set the number of resistors, choose or type ' +
     'each resistance from the E-series tables, and set the input voltage ' +
-    'to read the output voltages and divider ratios at each tap.',
+    'to read the output voltages and divider ratios at each tap. Each tap ' +
+    'can supply a constant load current, which lowers its real output ' +
+    'voltage without changing the divider ratio.',
   config: [
     {
       name: 'nResistors',
@@ -192,6 +257,7 @@ export const voltageDivider: CalculatorDefinition = {
       r2: 2200,
       vin: 12,
       output1Heading: null,
+      load_1: null,
       vout_1: 8.25,
       ratio_1: 0.6875,
     },
@@ -202,6 +268,7 @@ export const voltageDivider: CalculatorDefinition = {
       r2: 4700,
       vin: 5,
       output1Heading: null,
+      load_1: null,
       vout_1: 2.5,
       ratio_1: 0.5,
     },
@@ -212,6 +279,7 @@ export const voltageDivider: CalculatorDefinition = {
       r2: 470,
       vin: 3.3,
       output1Heading: null,
+      load_1: null,
       vout_1: 1.93875,
       ratio_1: 0.5875,
     },

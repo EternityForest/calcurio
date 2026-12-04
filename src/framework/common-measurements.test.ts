@@ -29,7 +29,9 @@ describe('CommonMeasurements', () => {
 
   it('finds a familiar mass and converts it into the requested unit', () => {
     const matches = getCloseMeasurements('lb', 8);
-    const gallon = matches.find((match) => match.name === 'Mass of one gallon');
+    const gallon = matches.find(
+      (match) => match.name === 'Mass of one gallon of water',
+    );
     expect(gallon).toBeDefined();
     expect(gallon?.unit).toBe('lb');
     expect(gallon?.value).toBeCloseTo(8.3554, 3);
@@ -37,8 +39,30 @@ describe('CommonMeasurements', () => {
   });
 
   it('returns the nearest matches first and respects the limit', () => {
-    const matches = getCloseMeasurements('s', 3_600);
-    expect(matches[0]?.name).toBe('One hour');
+    const table: TableDefinition = {
+      id: 'test-mass',
+      title: 'Test masses',
+      keyColumn: 'id',
+      labelColumn: 'name',
+      columns: [
+        { key: 'id', label: 'ID' },
+        { key: 'name', label: 'Name' },
+        { key: 'value', label: 'Value', unit: 'kg' },
+      ],
+      rows: [
+        { id: 'exact', name: 'Exact', value: 2 },
+        { id: 'close', name: 'Close', value: 2.05 },
+        { id: 'farther', name: 'Farther', value: 2.1 },
+        { id: 'farthest', name: 'Farthest', value: 2.2 },
+      ],
+    };
+    const measurements = new CommonMeasurements([table]);
+    const matches = measurements.getCloseMeasurements('kg', 2);
+    expect(matches.map((match) => match.name)).toEqual([
+      'Exact',
+      'Close',
+      'Farther',
+    ]);
     expect(matches).toHaveLength(DEFAULT_COMMON_MEASUREMENT_LIMIT);
   });
 

@@ -75,7 +75,6 @@ export const COMMON_MEASUREMENT_TABLES: readonly TableDefinition[] = [
     'm',
     [
       ['hair-thickness', 'Thickness of a human hair', 0.0001],
-      ['raindrop-diameter', 'Diameter of a raindrop', 0.002],
       ['grain-of-rice', 'Length of a grain of rice', 0.006],
       ['paperclip', 'Length of a paperclip', 0.033],
       ['credit-card', 'Long side of a credit card', 0.0856],

@@ -284,6 +284,41 @@ describe('CalcApp', () => {
     expect(window.location.hash).toBe('#/guidebook/knots/bowline-on-a-bight');
     expect(element.querySelector('calc-guidebook')).not.toBeNull();
   });
+
+  it('groups calculators under section headings', async () => {
+    const element = await mount({
+      electrical: {
+        title: 'Electrical',
+        description: 'Electrical calculators.',
+        load: async () => ({
+          calculators: [
+            sampleDefinition(),
+            {
+              ...sampleDefinition(),
+              id: 'spice-sample',
+              title: 'SPICE Sample',
+              section: 'SPICE',
+            },
+          ],
+        }),
+      },
+    });
+
+    button(element, 'category-electrical').click();
+    await vi.waitFor(() => {
+      expect(
+        element.querySelector('[data-testid="calculator-spice-sample"]'),
+      ).not.toBeNull();
+    });
+
+    expect(
+      element.querySelector('[data-testid="calculator-sample"]'),
+    ).not.toBeNull();
+    const headings = [...element.querySelectorAll('h3.calc-section-title')].map(
+      (heading) => heading.textContent,
+    );
+    expect(headings).toEqual(['SPICE']);
+  });
 });
 
 describe('CalcApp calculator links', () => {

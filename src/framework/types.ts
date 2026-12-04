@@ -245,7 +245,11 @@ export function tableAxisNames(
 export function isTextVariable(
   variable: VariableDefinition,
 ): variable is TextVariableDefinition {
-  return !('table' in variable) && !('unit' in variable) && !('kind' in variable && variable.kind === 'heading');
+  return (
+    !('table' in variable) &&
+    !('unit' in variable) &&
+    !('kind' in variable && variable.kind === 'heading')
+  );
 }
 
 /** Narrows a variable to a heading. */
@@ -407,6 +411,12 @@ export interface CalculatorDefinition {
   readonly title: string;
   readonly description?: string;
   /**
+   * Optional section heading used to group entries in a category list.
+   * Entries without a section appear first, then sections in the order they
+   * first occur.
+   */
+  readonly section?: string;
+  /**
    * Arbitrary HTML shown in the page heading after the description. Use it for
    * attribution links or other small notes.
    */
@@ -462,6 +472,12 @@ export interface GuidebookDefinition {
   readonly id: string;
   readonly title: string;
   readonly description?: string;
+  /**
+   * Optional section heading used to group entries in a category list.
+   * Entries without a section appear first, then sections in the order they
+   * first occur.
+   */
+  readonly section?: string;
   /**
    * Path or URL of the markdown source, relative to the page's base URL.
    * Relative links and images inside the markdown are resolved against it.

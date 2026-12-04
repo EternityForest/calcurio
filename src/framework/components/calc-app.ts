@@ -16,6 +16,7 @@ import type {
   CalculatorLinkAction,
   CalculatorSnapshot,
   CategoryManifest,
+  GuidebookDefinition,
   TableDefinition,
   TableResolver,
 } from '../types.js';
@@ -27,6 +28,38 @@ import './table-view.js';
 interface CachedRuntime {
   readonly definition: CalculatorDefinition;
   readonly runtime: CalculatorRuntime;
+}
+
+/** One group of entries sharing a section heading. */
+interface EntryGroup {
+  readonly title: string | undefined;
+  readonly calculators: RegisteredCalculator[];
+  readonly guidebooks: GuidebookDefinition[];
+}
+
+/**
+ * Groups a category's calculators and guidebooks by their optional section.
+ * Entries without a section come first, then sections in the order they first
+ * appear. A section may hold calculators, guidebooks, or both.
+ */
+function groupEntries(handle: CategoryHandle): readonly EntryGroup[] {
+  const groups = new Map<string, EntryGroup>();
+  const groupFor = (section: string | undefined): EntryGroup => {
+    const key = section ?? '';
+    let group = groups.get(key);
+    if (group === undefined) {
+      group = { title: section, calculators: [], guidebooks: [] };
+      groups.set(key, group);
+    }
+    return group;
+  };
+  for (const calculator of handle.calculators) {
+    groupFor(calculator.definition.section).calculators.push(calculator);
+  }
+  for (const guidebook of handle.guidebooks) {
+    groupFor(guidebook.section).guidebooks.push(guidebook);
+  }
+  return [...groups.values()];
 }
 
 /** One calculator view on the navigation stack. */
@@ -407,49 +440,59 @@ export class CalcApp extends LitElement {
   private renderEntryTiles(
     handle: CategoryHandle,
   ): TemplateResult | typeof nothing {
-    if (handle.calculators.length === 0 && handle.guidebooks.length === 0) {
+    const groups = groupEntries(handle);
+    if (groups.length === 0) {
       return nothing;
     }
     return html`
-      <div class="calc-tiles">
-        ${handle.calculators.map((registered) => {
-          const description = registered.definition.description ?? '';
-          return html`
-            <button
-              class="card calc-tile"
-              type="button"
-              data-testid="calculator-${registered.definition.id}"
-              @click=${() =>
-                this.openCalculator(handle.id, registered.definition.id)}
-            >
-              <strong>${registered.definition.title}</strong>
-              ${
-                description === ''
-                  ? nothing
-                  : html`<span class="help">${description}</span>`
-              }
-            </button>
-          `;
-        })}
-        ${handle.guidebooks.map((guidebook) => {
-          const description = guidebook.description ?? '';
-          return html`
-            <button
-              class="card calc-tile"
-              type="button"
-              data-testid="guidebook-${guidebook.id}"
-              @click=${() => this.openGuidebook(handle.id, guidebook.id)}
-            >
-              <strong>${guidebook.title}</strong>
-              ${
-                description === ''
-                  ? nothing
-                  : html`<span class="help">${description}</span>`
-              }
-            </button>
-          `;
-        })}
-      </div>
+      ${groups.map(
+        (group) => html`
+          ${
+            group.title === undefined
+              ? nothing
+              : html`<h3 class="calc-section-title">${group.title}</h3>`
+          }
+          <div class="calc-tiles">
+            ${group.calculators.map((registered) => {
+              const description = registered.definition.description ?? '';
+              return html`
+                <button
+                  class="card calc-tile"
+                  type="button"
+                  data-testid="calculator-${registered.definition.id}"
+                  @click=${() =>
+                    this.openCalculator(handle.id, registered.definition.id)}
+                >
+                  <strong>${registered.definition.title}</strong>
+                  ${
+                    description === ''
+                      ? nothing
+                      : html`<span class="help">${description}</span>`
+                  }
+                </button>
+              `;
+            })}
+            ${group.guidebooks.map((guidebook) => {
+              const description = guidebook.description ?? '';
+              return html`
+                <button
+                  class="card calc-tile"
+                  type="button"
+                  data-testid="guidebook-${guidebook.id}"
+                  @click=${() => this.openGuidebook(handle.id, guidebook.id)}
+                >
+                  <strong>${guidebook.title}</strong>
+                  ${
+                    description === ''
+                      ? nothing
+                      : html`<span class="help">${description}</span>`
+                  }
+                </button>
+              `;
+            })}
+          </div>
+        `,
+      )}
     `;
   }
 
@@ -729,8 +772,8 @@ export class CalcApp extends LitElement {
     } catch (error) {
       this.loadError =
         `Could not load ${handle.title}: ${errorMessage(error)}` +
-        ' Try refreshing the page.'+
-        'If you are offline, this error usually means '+
+        ' Try refreshing the page.' +
+        'If you are offline, this error usually means ' +
         'you have not visited and downloaded this category.';
       console.error(error);
     } finally {

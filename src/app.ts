@@ -37,13 +37,9 @@ export const CATEGORY_MANIFEST = {
   },
   physics: {
     title: 'Physics',
-    description: 'Wave propagation, kinetic energy, and the speed of light in media.',
+    description:
+      'Wave propagation, kinetic energy, and the speed of light in media.',
     load: () => import('./categories/physics/index.js'),
-  },
-  spice: {
-    title: 'SPICE',
-    description: 'Transient circuit simulations run in the browser.',
-    load: () => import('./categories/spice/index.js'),
   },
   conversions: {
     title: 'Conversions',

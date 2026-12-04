@@ -6,6 +6,8 @@ import type {
 import { ampHoursTimeAmps } from './amp-hours-time-amps.js';
 import { batteryStateOfCharge } from './battery-state-of-charge.js';
 import { batteryTypesTable } from '../../models/battery-types.js';
+import { boostConverterRipple } from './boost-converter-ripple.js';
+import { buckConverterRipple } from './buck-converter-ripple.js';
 import { capacitorStoredEnergy } from './capacitor-stored-energy.js';
 import { commonBatteriesTable } from '../../models/common-batteries.js';
 import { capacitorTypesTable } from '../../models/capacitor-types.js';
@@ -20,6 +22,7 @@ import { friis } from './friis.js';
 import { highPassRlc } from './high-pass-rlc.js';
 import { inductanceAtBias } from './inductance-at-bias.js';
 import { inductorImpedance } from './inductor-impedance.js';
+import { inrushTransient } from '../spice/inrush.js';
 import { lowPassRlc } from './low-pass-rlc.js';
 import { ohmsLaw } from './ohms-law.js';
 import { pcbTraceResistance } from './pcb-trace-resistance.js';
@@ -42,27 +45,44 @@ export const tables: readonly TableSource[] = [
   commonBatteriesTable,
 ];
 
+/** Tags definitions with the section heading they appear under. */
+function inSection(
+  section: string,
+  definitions: readonly CalculatorDefinition[],
+): readonly CalculatorDefinition[] {
+  return definitions.map((definition) => ({ ...definition, section }));
+}
+
 export const calculators: readonly CalculatorDefinition[] = [
-  ohmsLaw,
-  voltageDivider,
-  voltageDividerDesigner,
-  voltageDividerBom,
-  resistorParallel,
-  capacitorParallel,
-  pcbTraceResistance,
-  lowPassRlc,
-  highPassRlc,
-  inductorImpedance,
-  capacitorImpedance,
-  inductanceAtBias,
-  capacitanceAtDcBias,
-  wireResistance,
-  friis,
-  ampHoursTimeAmps,
-  energyWattsTime,
-  capacitorStoredEnergy,
-  inductorStoredEnergy,
-  batteryStateOfCharge,
+  ...inSection('Fundamentals', [
+    ohmsLaw,
+    voltageDivider,
+    voltageDividerDesigner,
+    voltageDividerBom,
+    resistorParallel,
+    capacitorParallel,
+  ]),
+  ...inSection('Filters & impedance', [
+    lowPassRlc,
+    highPassRlc,
+    inductorImpedance,
+    capacitorImpedance,
+  ]),
+  ...inSection('Components', [
+    inductanceAtBias,
+    capacitanceAtDcBias,
+    capacitorStoredEnergy,
+    inductorStoredEnergy,
+  ]),
+  ...inSection('Power converters', [buckConverterRipple, boostConverterRipple]),
+  ...inSection('Wiring & PCB', [pcbTraceResistance, wireResistance]),
+  ...inSection('Batteries & energy', [
+    ampHoursTimeAmps,
+    energyWattsTime,
+    batteryStateOfCharge,
+  ]),
+  ...inSection('RF', [friis]),
+  ...inSection('SPICE', [inrushTransient]),
 ];
 
 export const guidebooks: readonly GuidebookDefinition[] = [
@@ -70,6 +90,7 @@ export const guidebooks: readonly GuidebookDefinition[] = [
     id: 'schematic-symbols',
     title: 'Schematic Symbols',
     description: 'Circuit Symbols',
+    section: 'Reference',
     source: 'guidebooks/electronics/symbols/index.md',
   },
 ];

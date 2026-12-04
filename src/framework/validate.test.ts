@@ -62,6 +62,13 @@ describe('validateCalculatorDefinition', () => {
     ).toThrow(CalculatorDefinitionError);
   });
 
+  it('rejects an empty section', () => {
+    const definition = baseDefinition();
+    expect(() =>
+      validateCalculatorDefinition({ ...definition, section: '  ' }),
+    ).toThrow(CalculatorDefinitionError);
+  });
+
   it('rejects a definition without variables', () => {
     const definition = baseDefinition();
     expect(() =>

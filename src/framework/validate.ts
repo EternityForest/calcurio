@@ -48,6 +48,9 @@ export function validateCalculatorDefinition(
   if (definition.title.trim() === '') {
     problems.push('title must not be empty.');
   }
+  if (definition.section !== undefined && definition.section.trim() === '') {
+    problems.push('section must not be empty when set.');
+  }
   if (
     definition.headerHtml !== undefined &&
     typeof definition.headerHtml !== 'string'
@@ -105,6 +108,9 @@ export function validateGuidebookDefinition(
   }
   if (definition.title.trim() === '') {
     problems.push('title must not be empty.');
+  }
+  if (definition.section !== undefined && definition.section.trim() === '') {
+    problems.push('section must not be empty when set.');
   }
   if (definition.source.trim() === '') {
     problems.push('source must not be empty.');

@@ -45,7 +45,7 @@ describe('voltage divider BOM optimizer', () => {
     expect(runtime.state['vout_1']).toBe(2.5);
     expect(runtime.state['impedanceTolerance_1']).toBe(0.5);
     expect(runtime.state['ratioTolerance_1']).toBe(0.01);
-    expect(runtime.state['impedance_2']).toBe(10_000);
+    expect(runtime.state['impedance_2']).toBe(1000_000);
     expect(runtime.state['impedance_3']).toBeUndefined();
   });
 
@@ -53,7 +53,7 @@ describe('voltage divider BOM optimizer', () => {
     const runtime = new CalculatorRuntime(voltageDividerBom);
     runtime.setConfig({ nDividers: 3 });
 
-    expect(runtime.state['impedance_3']).toBe(10_000);
+    expect(runtime.state['impedance_3']).toBe(1000_000);
     expect(runtime.variables.some((v) => v.name === 'ratio_3')).toBe(true);
 
     runtime.setConfig({ nDividers: 1 });

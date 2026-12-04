@@ -171,7 +171,9 @@ export class CustomStepDialog extends LitElement {
       <h3 class="calc-section-title">Fields</h3>
       <div class="calc-fields">
         ${definitions.map((definition) =>
-          this.renderSubcalcField(step, definition),
+          isHeadingVariable(definition)
+            ? html`<h4 class="calc-section-title">${definition.label}</h4>`
+            : this.renderSubcalcField(step, definition),
         )}
       </div>
     `;

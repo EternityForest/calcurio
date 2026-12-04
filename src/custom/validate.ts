@@ -5,8 +5,16 @@ import type {
   ConfigFieldDefinition,
   VariableDefinition,
 } from '../framework/types.js';
-import { isTableSelectVariable, isTextVariable } from '../framework/types.js';
-import { isDimensionless, measureOf, tryDescribeUnit } from '../framework/units.js';
+import {
+  isHeadingVariable,
+  isTableSelectVariable,
+  isTextVariable,
+} from '../framework/types.js';
+import {
+  isDimensionless,
+  measureOf,
+  tryDescribeUnit,
+} from '../framework/units.js';
 import type { UnitSymbol } from '../framework/units.js';
 import { isValidIdentifier } from '../framework/validate.js';
 import type { CalculatorCatalog } from './catalog.js';
@@ -354,6 +362,9 @@ export function wireMatches(
   source: VariableDefinition,
   target: VariableDefinition,
 ): boolean {
+  if (isHeadingVariable(source) || isHeadingVariable(target)) {
+    return false;
+  }
   const sourceKind = wireKind(source);
   if (sourceKind !== wireKind(target)) {
     return false;

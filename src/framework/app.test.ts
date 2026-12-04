@@ -10,6 +10,7 @@ import type {
   CalculatorDefinition,
   CategoryManifest,
   CategoryModule,
+  TableDefinition,
 } from './types.js';
 
 function sampleDefinition(id = 'sample'): CalculatorDefinition {
@@ -230,6 +231,36 @@ describe('CategoryHandle', () => {
         source: 'guidebooks/bad/index.md',
       }),
     ).toThrow();
+  });
+
+  it('resolves tables through an external resolver without listing them', () => {
+    const table: TableDefinition = {
+      id: 'shared',
+      title: 'Shared',
+      keyColumn: 'id',
+      labelColumn: 'label',
+      columns: [
+        { key: 'id', label: 'ID' },
+        { key: 'label', label: 'Label' },
+      ],
+      rows: [{ id: 'a', label: 'A' }],
+    };
+    const handle = new CategoryHandle(
+      'custom',
+      'Custom',
+      'Built at runtime.',
+      async () => moduleWith(),
+    );
+
+    handle.setTableResolver({
+      getTable: (id) => (id === 'shared' ? table : undefined),
+    });
+
+    expect(handle.getTable('shared')).toBe(table);
+    expect(handle.tables).toEqual([]);
+
+    handle.setTableResolver(null);
+    expect(handle.getTable('shared')).toBeUndefined();
   });
 });
 

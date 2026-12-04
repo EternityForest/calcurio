@@ -6,6 +6,7 @@ import type {
   CalculatorConfig,
   VariableDefinition,
 } from '../framework/types.js';
+import { isHeadingVariable } from '../framework/types.js';
 import { STEP_VALUE_NAME, wirePath } from './types.js';
 import type {
   CustomDefinition,
@@ -116,6 +117,11 @@ export function wireOptions(
   const options: WireOption[] = [];
   for (const step of custom.steps) {
     for (const field of stepFields(step, catalog)) {
+      // Headings group fields but never hold a value, so they cannot be
+      // wired and are not offered as sources.
+      if (isHeadingVariable(field.definition)) {
+        continue;
+      }
       options.push({
         path: wirePath(step.id, field.name),
         stepId: step.id,

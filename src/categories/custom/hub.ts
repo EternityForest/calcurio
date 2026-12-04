@@ -205,6 +205,10 @@ export class CustomHub extends LitElement {
       return;
     }
     this.catalog = new CalculatorCatalog(app);
+    // The custom category registers no tables of its own; its compiled
+    // calculators reference tables owned by the categories they embed, so let
+    // the handle resolve through the catalog.
+    this.handle.setTableResolver(this.catalog);
     this.library = new CustomLibrary(
       this.handle,
       this.resolveStore(),

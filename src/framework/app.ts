@@ -5,6 +5,7 @@ import type {
   CategoryModule,
   GuidebookDefinition,
   TableDefinition,
+  TableResolver,
   TableSource,
 } from './types.js';
 import { TableRegistry } from './tables.js';
@@ -78,6 +79,13 @@ export class CategoryHandle {
   private readonly calculatorsById = new Map<string, RegisteredCalculator>();
   private readonly guidebooksById = new Map<string, GuidebookDefinition>();
   private readonly tableRegistry = new TableRegistry();
+  /**
+   * Tables supplied by another resolver, used by hub categories whose
+   * calculators compose other categories (e.g. customs embedding
+   * subcalculators). These are resolvable but not listed as this category's
+   * own reference tables.
+   */
+  private externalTables: TableResolver | null = null;
   private loadPromise: Promise<readonly RegisteredCalculator[]> | null = null;
   private loaded = false;
 
@@ -114,8 +122,19 @@ export class CategoryHandle {
     return this.tableRegistry.add(table);
   }
 
+  /**
+   * Supplies tables from other categories for a hub category whose
+   * calculators compose them. Pass null to clear the resolver.
+   */
+  setTableResolver(resolver: TableResolver | null): void {
+    this.externalTables = resolver;
+  }
+
   getTable(tableId: string): TableDefinition | undefined {
-    return this.tableRegistry.getTable(tableId);
+    return (
+      this.tableRegistry.getTable(tableId) ??
+      this.externalTables?.getTable(tableId)
+    );
   }
 
   requireTable(tableId: string): TableDefinition {

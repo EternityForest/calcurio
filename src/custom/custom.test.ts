@@ -11,9 +11,10 @@ import { CalculatorCatalog } from './catalog.js';
 import { compileCustom } from './compile.js';
 import { customFromJson, customToJson, parseCustom } from './serialize.js';
 import { CUSTOM_STORAGE_KEY, CustomStore, MAX_CUSTOMS } from './store.js';
+import { wireOptions } from './steps.js';
 import { globalVariableName, parseWirePath, wirePath } from './types.js';
 import type { CustomDefinition, CustomStep, SubcalcStep } from './types.js';
-import { customProblems, validateCustom } from './validate.js';
+import { customProblems, validateCustom, wireMatches } from './validate.js';
 
 class MemoryStorage implements KeyValueStorage {
   private readonly values = new Map<string, string>();
@@ -93,6 +94,37 @@ describe('custom wire paths', () => {
       stepId: 'a',
       variable: 'value',
     });
+  });
+
+  it('never offers or matches a heading as a wire endpoint', () => {
+    const custom: CustomDefinition = {
+      version: 2,
+      id: 'divider',
+      title: 'Divider',
+      steps: [
+        {
+          kind: 'subcalc',
+          id: 'divider',
+          label: 'Divider',
+          calculatorRef: 'electrical:voltage-divider',
+          config: { nResistors: 2 },
+          values: {},
+          variables: {},
+        },
+      ],
+    };
+
+    const options = wireOptions(custom, catalog);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options.some((option) => option.variable.endsWith('Heading'))).toBe(
+      false,
+    );
+    expect(customProblems(custom, catalog)).toEqual([]);
+
+    const heading = { kind: 'heading', name: 'group', label: 'Group' } as const;
+    const number = { name: 'volts', label: 'Volts', unit: 'V' } as const;
+    expect(wireMatches(heading, number)).toBe(false);
+    expect(wireMatches(number, heading)).toBe(false);
   });
 
   it('rejects paths without exactly one separator', () => {

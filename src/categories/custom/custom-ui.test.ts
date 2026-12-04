@@ -50,6 +50,7 @@ const catalog = new CalculatorCatalog(app);
 
 beforeAll(async () => {
   await catalog.load('math');
+  await catalog.load('electrical');
 });
 
 function makeHandle(): CategoryHandle {
@@ -87,9 +88,40 @@ function sampleCustom(): CustomDefinition {
   };
 }
 
+/** A custom embedding a calculator that reads a table from its category. */
+function tableCustom(): CustomDefinition {
+  return {
+    version: 2,
+    id: 'divider',
+    title: 'Divider',
+    steps: [
+      {
+        kind: 'subcalc',
+        id: 'divider',
+        label: 'Divider',
+        calculatorRef: 'electrical:voltage-divider',
+        config: { nResistors: 2 },
+        values: {},
+        variables: {},
+      },
+    ],
+  };
+}
+
 /** Lets every pending microtask and render settle. */
 async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Waits for a condition that depends on async category loading. */
+async function waitFor(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (condition()) {
+      return;
+    }
+    await flush();
+  }
+  throw new Error('Condition was not met.');
 }
 
 function queryOne<T extends Element>(root: ParentNode, selector: string): T {
@@ -256,6 +288,19 @@ describe('CustomHub', () => {
     clickTestId(hub, 'custom-open-double-add');
 
     expect(opened).toEqual(['double-add']);
+  });
+
+  it('resolves tables an embedded subcalculator reads', async () => {
+    const { handle } = await mountHub({ custom: tableCustom() });
+
+    await waitFor(() => handle.get('divider') !== undefined);
+
+    expect(handle.getTable('e-series-resistors')).toBeDefined();
+    const registered = handle.get('divider');
+    expect(registered).toBeDefined();
+    expect(
+      () => new CalculatorRuntime(registered!.definition, handle),
+    ).not.toThrow();
   });
 
   it('deletes a custom only after a confirming click', async () => {

@@ -107,9 +107,13 @@ describe('nearlyEqual', () => {
     expect(nearlyEqual(1, 1)).toBe(true);
   });
 
-  it('uses an absolute tolerance near zero', () => {
-    expect(nearlyEqual(0, 1e-12)).toBe(true);
-    expect(nearlyEqual(0, 1e-6)).toBe(false);
+  it('tolerates rounding noise on small magnitudes', () => {
+    // A tiny relative difference is a rounding artifact at any scale.
+    expect(nearlyEqual(1e-11, 1e-11 * (1 + 1e-12))).toBe(true);
+    // But a real change to a small base-unit value must not be swallowed by a
+    // fixed absolute floor.
+    expect(nearlyEqual(3.7e-11, 7.4e-11)).toBe(false);
+    expect(nearlyEqual(0, 1e-12)).toBe(false);
   });
 
   it('uses a relative tolerance for large values', () => {

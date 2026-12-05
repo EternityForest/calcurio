@@ -3,8 +3,12 @@ import type {
   TableSource,
   GuidebookDefinition,
 } from '../../framework/types.js';
+import { airCoreInductorCircular } from './air-core-inductor-circular.js';
+import { airCoreInductorRectangular } from './air-core-inductor-rectangular.js';
 import { ampHoursTimeAmps } from './amp-hours-time-amps.js';
 import { batteryStateOfCharge } from './battery-state-of-charge.js';
+import { dielectricsTable } from './dielectrics.js';
+import { parallelPlateCapacitor } from './parallel-plate-capacitor.js';
 import { batteryTypesTable } from '../../models/battery-types.js';
 import { boostConverterRipple } from './boost-converter-ripple.js';
 import { buckConverterRipple } from './buck-converter-ripple.js';
@@ -41,6 +45,7 @@ export const tables: readonly TableSource[] = [
   eSeriesCapacitors,
   wireGaugeTable,
   wireMetalsTable,
+  dielectricsTable,
   batteryTypesTable,
   commonBatteriesTable,
 ];
@@ -61,6 +66,7 @@ export const calculators: readonly CalculatorDefinition[] = [
     voltageDividerBom,
     resistorParallel,
     capacitorParallel,
+    parallelPlateCapacitor,
   ]),
   ...inSection('Filters & impedance', [
     lowPassRlc,
@@ -73,6 +79,8 @@ export const calculators: readonly CalculatorDefinition[] = [
     capacitanceAtDcBias,
     capacitorStoredEnergy,
     inductorStoredEnergy,
+    airCoreInductorCircular,
+    airCoreInductorRectangular,
   ]),
   ...inSection('Power converters', [buckConverterRipple, boostConverterRipple]),
   ...inSection('Wiring & PCB', [pcbTraceResistance, wireResistance]),

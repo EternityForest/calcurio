@@ -154,7 +154,9 @@ interface SelectFieldBinding {
 /**
  * Compares two calculator values, treating very small numeric differences as
  * equal so decimal conversions and repeated formulas do not cause extra
- * compute rounds. Strings and nulls are equal only to themselves.
+ * compute rounds. Tolerances are relative to the magnitude of the values, so
+ * quantities stored in small base units (picofarads, nanohenries) are still
+ * allowed to change. Strings and nulls are equal only to themselves.
  */
 export function nearlyEqual(
   left: CalcValue,
@@ -172,12 +174,13 @@ export function nearlyEqual(
     return false;
   }
   const difference = Math.abs(left - right);
-  if (difference <= absoluteTolerance) {
+  const magnitude = Math.max(Math.abs(left), Math.abs(right));
+  // Tolerance is relative to the values so small base-unit quantities
+  // (picofarads, nanohenries) can still change by more than a rounding error.
+  if (difference <= absoluteTolerance * magnitude) {
     return true;
   }
-  return (
-    difference <= relativeTolerance * Math.max(Math.abs(left), Math.abs(right))
-  );
+  return difference <= relativeTolerance * magnitude;
 }
 
 /**

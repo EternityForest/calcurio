@@ -3,7 +3,10 @@ import type { ComputeStateContext } from '../../framework/output.js';
 import { CalculatorRuntime } from '../../framework/runtime.js';
 import { TableRegistry } from '../../framework/tables.js';
 import { assertCalculatorTests } from '../../framework/testing.js';
-import { isHeadingVariable, isTableSelectVariable } from '../../framework/types.js';
+import {
+  isHeadingVariable,
+  isTableSelectVariable,
+} from '../../framework/types.js';
 import { isUnchanged } from '../../framework/unchanged.js';
 import { capacitorTypesTable } from '../../models/capacitor-types.js';
 import { inductorTypesTable } from '../../models/inductor-types.js';
@@ -27,6 +30,7 @@ describe('inrush transient calculator', () => {
     const runtime = new CalculatorRuntime(inrushTransient, tables);
     expect(runtime.state['step']).toBe(100);
     expect(runtime.state['length']).toBe(2);
+    expect(runtime.state['rampTime']).toBe(0);
     expect(runtime.state['temperature']).toBe(25);
     expect(runtime.state['inductorType']).toBe('air');
     expect(runtime.state['capacitor1Type']).toBe('x5r-0402');
@@ -83,6 +87,15 @@ describe('inrush transient calculator', () => {
     ).toBe(true);
   });
 
+  it('rejects a negative input ramp time', () => {
+    const runtime = new CalculatorRuntime(inrushTransient, tables);
+    runtime.setDisplayText('rampTime', '-1');
+
+    expect(runtime.validationIssues.map((issue) => issue.message)).toContain(
+      'The input ramp time cannot be negative.',
+    );
+  });
+
   it('reports missing inputs before it starts a simulation', async () => {
     const result = inrushTransient.computeState!(
       { step: 100, length: 100 },
@@ -96,6 +109,7 @@ describe('inrush transient calculator', () => {
     const result = inrushTransient.computeState!(
       {
         sourceVoltage: 400,
+        rampTime: 0,
         seriesInductance: 1e-4,
         saturationCurrent: 10,
         seriesResistance: 0.5,

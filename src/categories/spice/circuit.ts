@@ -12,6 +12,8 @@ import type { InductorModel } from '../../models/inductor-types.js';
 export interface InrushCircuit {
   /** Supply voltage in volts. */
   readonly sourceVoltage: number;
+  /** Time the supply takes to rise to its full voltage, in seconds. */
+  readonly rampTime: number;
   /** Series resistance in ohms. */
   readonly seriesResistance: number;
   /** Resistance in series with the second capacitor, in ohms. */
@@ -44,8 +46,7 @@ const SERIES_SENSE = 'VsenseL';
  * Loosened solver tolerances. A saturating part only converges at a usable step
  * with these; a fully linear circuit keeps ngspice's defaults for accuracy.
  */
-const LOOSE_OPTIONS =
-  '.options reltol=0.01 abstol=1e-6 vntol=1e-4 itl4=200';
+const LOOSE_OPTIONS = '.options reltol=0.01 abstol=1e-6 vntol=1e-4 itl4=200';
 
 /** Rawfile vector names, lowercased to match ngspice output. */
 export const VECTOR_TIME = 'time';
@@ -54,11 +55,11 @@ export const VECTOR_SERIES_CURRENT = `i(${SERIES_SENSE.toLowerCase()})`;
 export const VECTOR_CAPACITOR2_VOLTAGE = `v(${NODE_DAMPING})`;
 
 /**
- * Builds a batch-mode netlist for the inrush circuit. The supply feeds the
- * series inductor and resistance; `C1` sits across the load, and `R2` with
- * `C2` forms a second branch in parallel with it. The inductor is sensed by a
- * zero-volt source so the series current is available under a stable vector
- * name.
+ * Builds a batch-mode netlist for the inrush circuit. The supply, a step or a
+ * linear ramp depending on `rampTime`, feeds the series inductor and
+ * resistance; `C1` sits across the load, and `R2` with `C2` forms a second
+ * branch in parallel with it. The inductor is sensed by a zero-volt source so
+ * the series current is available under a stable vector name.
  */
 export function buildNetlist(
   circuit: InrushCircuit,
@@ -67,7 +68,7 @@ export function buildNetlist(
   const step = spiceNumber(analysis.step);
   return [
     '* Capacitor inrush transient',
-    `V1 1 0 ${spiceNumber(circuit.sourceVoltage)}`,
+    supplyElement(circuit),
     `${SERIES_SENSE} 1 2 0`,
     inductorElement(circuit.inductor),
     `R1 3 ${NODE_LOAD} ${spiceNumber(circuit.seriesResistance)}`,
@@ -84,6 +85,20 @@ export function buildNetlist(
     '.end',
     '',
   ].join('\n');
+}
+
+/**
+ * The supply line. A zero ramp time is an ideal step, as before. A positive
+ * one is a `PWL` source that rises linearly from zero to the full voltage over
+ * the ramp and then holds, which softens the edge without changing the
+ * long-term operating point.
+ */
+function supplyElement(circuit: InrushCircuit): string {
+  const voltage = spiceNumber(circuit.sourceVoltage);
+  if (circuit.rampTime > 0) {
+    return `V1 1 0 PWL(0 0 ${spiceNumber(circuit.rampTime)} ${voltage})`;
+  }
+  return `V1 1 0 ${voltage}`;
 }
 
 /**

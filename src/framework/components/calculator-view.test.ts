@@ -249,8 +249,8 @@ describe('CalculatorView', () => {
 
   it('hides pinned badge for non-editable variables', async () => {
     // Chain: 'a' -> 'b' -> 'output' where 'output' is editable:false.
-    // After setting 'a', both 'b' and 'output' get computed.
-    // Calculating 'b' will pin 'output' (non-null value, not being calculated).
+    // Loading a full state pins every populated value, including the
+    // read-only output, without the solver having anything to recompute.
     const definition: CalculatorDefinition = {
       id: 'readonly-pinned',
       title: 'Read only pinned',
@@ -274,10 +274,7 @@ describe('CalculatorView', () => {
       ],
     };
     const runtime = new CalculatorRuntime(definition);
-    // Set 'a', which triggers auto-compute of 'b' then 'output'.
-    runtime.setDisplayText('a', '5');
-    // Now calculate 'b' to pin 'output' (non-null, not being calculated).
-    runtime.calculate('b');
+    runtime.loadState({ a: 5, b: 10, output: 11 });
     expect(runtime.isPinned('output')).toBe(true);
     const view = await mount(runtime, null);
     // The pinned badge should NOT show for non-editable variables

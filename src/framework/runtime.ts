@@ -770,7 +770,9 @@ export class CalculatorRuntime {
 
   /**
    * Solves for one variable. It moves to the front of the compute order; every
-   * other populated value is held fixed so the answer is derived from them.
+   * other populated editable value is held fixed so the answer is derived from
+   * them. Read-only values are left to recompute: pinning an output would
+   * freeze it out of step with the inputs the solve changes.
    */
   calculate(name: string): void {
     const variable = this.requireVariable(name);
@@ -782,7 +784,7 @@ export class CalculatorRuntime {
     this.lastTouchedName = name;
     const pinned = new Set<string>();
     for (const [otherName, value] of Object.entries(this.values)) {
-      if (otherName !== name && value !== null) {
+      if (otherName !== name && value !== null && this.isEditable(otherName)) {
         pinned.add(otherName);
       }
     }
@@ -2366,15 +2368,19 @@ export class CalculatorRuntime {
   }
 
   /**
-   * If every derived value is pinned, a change would leave the state
-   * untouched. Unpin one value so the runtime recomputes it from the user's
-   * inputs instead of displaying contradictory values.
+   * If every derived value the user can pin is pinned, a change would leave
+   * the state untouched. Unpin one value so the runtime recomputes it from the
+   * user's inputs instead of displaying contradictory values.
    *
-   * The candidate is the first variable in compute order that can actually be
-   * computed from the current values. Falling back to a variable with missing
-   * dependencies would clear it and leave the state incomplete, which looks
-   * like a valid calculation but is not. If nothing is computable, the most
-   * recently used variable is used instead.
+   * Read-only derived values do not take part: they are filled by the solver
+   * and can never be pinned by an edit, so counting them would stop the
+   * deadlock check from ever firing.
+   *
+   * The candidate is the first editable variable in compute order that can
+   * actually be computed from the current values. Falling back to a variable
+   * with missing dependencies would clear it and leave the state incomplete,
+   * which looks like a valid calculation but is not. If nothing is computable,
+   * the most recently used variable is used instead.
    *
    * When the touched variable is the only computable one there is nothing to
    * solve, so the typed value is kept as is instead of being recomputed from
@@ -2384,14 +2390,14 @@ export class CalculatorRuntime {
     if (this.hasComputeState) {
       return;
     }
-    const allPinned = this.derivedNames.every((name) =>
-      this.pinnedNames.has(name),
+    const allPinned = this.derivedNames.every(
+      (name) => !this.isEditable(name) || this.pinnedNames.has(name),
     );
     if (!allPinned) {
       return;
     }
     const candidates = this.order.filter(
-      (name) => name !== this.lastTouchedName,
+      (name) => name !== this.lastTouchedName && this.isEditable(name),
     );
     if (candidates.length === 0) {
       return;

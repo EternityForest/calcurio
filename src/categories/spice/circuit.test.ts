@@ -34,6 +34,7 @@ function fixedCapacitor(capacitance: number): CapacitorModel {
 
 const circuit: InrushCircuit = {
   sourceVoltage: 10,
+  rampTime: 0,
   seriesResistance: 2,
   dampingResistance: 4,
   inductor: fixedInductor(1),
@@ -61,6 +62,16 @@ describe('buildNetlist', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('ramps the supply with a PWL source when a ramp time is set', () => {
+    const netlist = buildNetlist({ ...circuit, rampTime: 0.000_002 }, analysis);
+
+    expect(netlist).toContain('V1 1 0 PWL(0 0 0.000002 10)');
+  });
+
+  it('emits an ideal step when the ramp time is zero', () => {
+    expect(buildNetlist(circuit, analysis)).toContain('V1 1 0 10\n');
   });
 
   it('emits a native saturating inductor whose law mirrors the model', () => {

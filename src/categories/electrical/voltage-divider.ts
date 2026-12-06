@@ -11,6 +11,8 @@ import {
   dividerResistorCount,
   finiteStateNumber,
   loadCurrentName,
+  outputMaxName,
+  outputMinName,
   outputName,
   pickUnits,
   ratioName,
@@ -24,10 +26,13 @@ import {
 /**
  * Solves the loaded series chain for the voltage at every tap. Tap 0 is the
  * input and tap N is ground; a positive load draws current out of its tap.
+ * `resistorScales` optionally multiplies each resistance, one entry per
+ * resistor, to model tolerance drift.
  */
 function tapVoltages(
   state: Readonly<CalcState>,
   count: number,
+  resistorScales?: readonly number[],
 ): readonly number[] | ReturnType<typeof missing> {
   const vin = finiteStateNumber(state, 'vin');
   if (vin === null) {
@@ -40,10 +45,11 @@ function tapVoltages(
     if (value === null) {
       return missing([resistorName(resistor)]);
     }
-    if (value <= 0) {
+    const scale = resistorScales?.[resistor - 1] ?? 1;
+    if (value <= 0 || !(scale > 0)) {
       return missing([]);
     }
-    conductance.push(1 / value);
+    conductance.push(1 / (value * scale));
   }
 
   const tapCount = count - 1;
@@ -75,6 +81,45 @@ function tapVoltages(
     voltages[position] = next;
   }
   return voltages;
+}
+
+/**
+ * Lowest and highest voltage at one tap across every combination of resistor
+ * drift, with each resistor set to either end of the tolerance (±tolerance).
+ * The extremes can come from opposite corners, for example one resistor high
+ * while another is low, so the whole chain does not simply scale together.
+ */
+function tapVoltageExtremes(
+  state: Readonly<CalcState>,
+  count: number,
+  index: number,
+): readonly [number, number] | ReturnType<typeof missing> {
+  const tolerance = finiteStateNumber(state, 'tolerance');
+  if (tolerance === null) {
+    return missing(['tolerance']);
+  }
+  const fraction = Math.min(Math.abs(tolerance), 0.99);
+  let lowest = Infinity;
+  let highest = -Infinity;
+  const scales = new Array<number>(count);
+  for (let mask = 0; mask < 1 << count; mask += 1) {
+    for (let resistor = 1; resistor <= count; resistor += 1) {
+      scales[resistor - 1] =
+        mask & (1 << (resistor - 1)) ? 1 + fraction : 1 - fraction;
+    }
+    const voltages = tapVoltages(state, count, scales);
+    if (isMissing(voltages)) {
+      return voltages;
+    }
+    const value = voltages[index - 1]!;
+    if (value < lowest) {
+      lowest = value;
+    }
+    if (value > highest) {
+      highest = value;
+    }
+  }
+  return [lowest, highest];
 }
 
 /** Builds the variable list for an N-resistor series divider. */
@@ -115,6 +160,24 @@ function buildVariables(
   }
 
   // Output voltages and load currents at each tap, measured to ground.
+  vars.push({
+    name: 'tolerance',
+    label: 'Resistor tolerance',
+    unit: '1',
+    defaultDisplayUnit: 'percent',
+    default: 0.01,
+    description:
+      'Tolerance assumed on every resistor, as a percentage. The min and ' +
+      'max output voltages show the worst case across every combination of ' +
+      'resistor drift, with each resistor at either end of its tolerance.',
+    validate: (state: Readonly<CalcState>) => {
+      const tolerance = finiteStateNumber(state, 'tolerance');
+      return tolerance !== null && (tolerance < 0 || tolerance >= 1)
+        ? 'The tolerance must be at least 0% and below 100%.'
+        : [];
+    },
+  });
+
   for (let index = 1; index < count; index += 1) {
     const output = outputName(index);
     vars.push({
@@ -138,6 +201,38 @@ function buildVariables(
           return voltages;
         }
         return voltages[index - 1]!;
+      },
+    });
+    vars.push({
+      name: outputMinName(index),
+      label: `Output ${index} min voltage`,
+      unit: 'V',
+      editable: false,
+      description:
+        `Lowest output ${index} voltage across every combination of ` +
+        'resistor drift within the tolerance.',
+      computable: (state: Readonly<CalcState>) => {
+        const extremes = tapVoltageExtremes(state, count, index);
+        if (isMissing(extremes)) {
+          return extremes;
+        }
+        return extremes[0];
+      },
+    });
+    vars.push({
+      name: outputMaxName(index),
+      label: `Output ${index} max voltage`,
+      unit: 'V',
+      editable: false,
+      description:
+        `Highest output ${index} voltage across every combination of ` +
+        'resistor drift within the tolerance.',
+      computable: (state: Readonly<CalcState>) => {
+        const extremes = tapVoltageExtremes(state, count, index);
+        if (isMissing(extremes)) {
+          return extremes;
+        }
+        return extremes[1];
       },
     });
     vars.push({
@@ -229,7 +324,9 @@ export const voltageDivider: CalculatorDefinition = {
     'each resistance from the E-series tables, and set the input voltage ' +
     'to read the output voltages and divider ratios at each tap. Each tap ' +
     'can supply a constant load current, which lowers its real output ' +
-    'voltage without changing the divider ratio.',
+    'voltage without changing the divider ratio. Set a resistor tolerance ' +
+    'to read the worst-case low and high output voltages across every ' +
+    'combination of resistor drift.',
   config: [
     {
       name: 'nResistors',
@@ -251,37 +348,60 @@ export const voltageDivider: CalculatorDefinition = {
   ],
   testCases: [
     {
+      vin: 12,
+      tolerance: 0.01,
       r1Select: '1k',
       r1: 1000,
       r2Select: '2.2k',
       r2: 2200,
-      vin: 12,
       output1Heading: null,
-      load_1: null,
       vout_1: 8.25,
+      vout_1_min: 8.198243412797993,
+      vout_1_max: 8.301369863013699,
+      load_1: null,
       ratio_1: 0.6875,
     },
     {
+      vin: 5,
+      tolerance: 0.01,
       r1Select: '4.7k',
       r1: 4700,
       r2Select: '4.7k',
       r2: 4700,
-      vin: 5,
       output1Heading: null,
-      load_1: null,
       vout_1: 2.5,
+      vout_1_min: 2.475,
+      vout_1_max: 2.525,
+      load_1: null,
       ratio_1: 0.5,
     },
     {
+      vin: 3.3,
+      tolerance: 0.01,
       r1Select: '330',
       r1: 330,
       r2Select: '470',
       r2: 470,
-      vin: 3.3,
       output1Heading: null,
-      load_1: null,
       vout_1: 1.93875,
+      vout_1_min: 1.9227272727272726,
+      vout_1_max: 1.9547167456950338,
+      load_1: null,
       ratio_1: 0.5875,
+    },
+    {
+      vin: 10,
+      tolerance: 0.01,
+      r1Select: '1k',
+      r1: 1000,
+      r2Select: '1k',
+      r2: 1000,
+      output1Heading: null,
+      vout_1: 4.5,
+      vout_1_min: 4.45005,
+      vout_1_max: 4.55005,
+      load_1: 0.001,
+      ratio_1: 0.5,
     },
   ],
 };

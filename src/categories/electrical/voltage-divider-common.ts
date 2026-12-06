@@ -66,6 +66,16 @@ export function outputName(index: number): string {
   return `vout_${index}`;
 }
 
+/** Name of the lowest output voltage at tap 1..N-1. */
+export function outputMinName(index: number): string {
+  return `vout_${index}_min`;
+}
+
+/** Name of the highest output voltage at tap 1..N-1. */
+export function outputMaxName(index: number): string {
+  return `vout_${index}_max`;
+}
+
 /** Name of the load current at tap 1..N-1. */
 export function loadCurrentName(index: number): string {
   return `load_${index}`;

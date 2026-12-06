@@ -29,6 +29,27 @@ describe("Ohm's Law", () => {
     expect(runtime.state['resistance']).toBeCloseTo(100, 9);
   });
 
+  it('computes power dissipation from voltage and current', () => {
+    const runtime = new CalculatorRuntime(ohmsLaw);
+    runtime.setDisplayText('voltage', '12');
+    runtime.setDisplayText('current', '0.12');
+    expect(runtime.state['power']).toBeCloseTo(1.44, 9);
+  });
+
+  it('keeps power in step when an input changes', () => {
+    const runtime = new CalculatorRuntime(ohmsLaw);
+    runtime.setDisplayText('voltage', '12');
+    runtime.setDisplayText('current', '0.12');
+    runtime.setDisplayText('voltage', '24');
+    expect(runtime.state['power']).toBeCloseTo(2.88, 9);
+  });
+
+  it('does not let the user edit power', () => {
+    const runtime = new CalculatorRuntime(ohmsLaw);
+    expect(runtime.isEditable('power')).toBe(false);
+    expect(runtime.setDisplayText('power', '5').ok).toBe(false);
+  });
+
   it('reports a validation message when resistance is zero', () => {
     const runtime = new CalculatorRuntime(ohmsLaw);
     runtime.setDisplayText('voltage', '12');

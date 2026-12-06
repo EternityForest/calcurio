@@ -11,7 +11,8 @@ export const ohmsLaw: CalculatorDefinition = {
   title: "Ohm's Law",
   description:
     'Relates voltage, current, and resistance. Enter any two values, then ' +
-    'press Calculate on the third.',
+    'press Calculate on the third. Power dissipation follows from voltage ' +
+    'and current.',
   variables: [
     {
       name: 'voltage',
@@ -78,12 +79,30 @@ export const ohmsLaw: CalculatorDefinition = {
           ? 'Current must be non-zero to calculate resistance.'
           : undefined,
     },
+    {
+      name: 'power',
+      label: 'Power dissipation',
+      unit: 'W',
+      editable: false,
+      description: 'Power dissipated by the component, voltage times current.',
+      computable: (state) => {
+        const voltage = valueOf(state, 'voltage');
+        const current = valueOf(state, 'current');
+        if (voltage === null || current === null) {
+          return missing([
+            ...(voltage === null ? ['voltage'] : []),
+            ...(current === null ? ['current'] : []),
+          ]);
+        }
+        return voltage * current;
+      },
+    },
   ],
   testCases: [
-    { voltage: 12, current: 0.12, resistance: 100 },
-    { voltage: 5, current: 0.01, resistance: 500 },
-    { voltage: -12, current: -0.12, resistance: 100 },
-    { voltage: 3.3, current: 0.02, resistance: 165 },
-    { voltage: 3.3, current: 0.001, resistance: 3300 },
+    { voltage: 12, current: 0.12, resistance: 100, power: 1.44 },
+    { voltage: 5, current: 0.01, resistance: 500, power: 0.05 },
+    { voltage: -12, current: -0.12, resistance: 100, power: 1.44 },
+    { voltage: 3.3, current: 0.02, resistance: 165, power: 0.066 },
+    { voltage: 3.3, current: 0.001, resistance: 3300, power: 0.0033 },
   ],
 };

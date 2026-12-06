@@ -103,4 +103,51 @@ describe('Voltage divider', () => {
     expect(calc.state['ratio_2']).toBeCloseTo(1 / 3, 9);
     expect(calc.errors).toEqual([]);
   });
+
+  it('reports worst-case extremes for a loaded tap at 1% tolerance', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setSelection('r1Select', '1k');
+    calc.setSelection('r2Select', '1k');
+    calc.setDisplayText('vin', '10');
+    calc.setDisplayText('load_1', '1');
+    // Unloaded it is 5 V; the 1 mA load pulls it to 4.5 V. The worst case
+    // pairs each resistor at opposite ends of its tolerance, so the loaded
+    // tap swings between these extremes.
+    expect(calc.state['tolerance']).toBeCloseTo(0.01, 9);
+    expect(calc.state['vout_1']).toBeCloseTo(4.5, 9);
+    expect(calc.state['vout_1_min']).toBeCloseTo(4.45005, 9);
+    expect(calc.state['vout_1_max']).toBeCloseTo(4.55005, 9);
+    expect(calc.errors).toEqual([]);
+  });
+
+  it('reports a spread for an unloaded tap across drift combinations', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setSelection('r1Select', '1k');
+    calc.setSelection('r2Select', '2.2k');
+    calc.setDisplayText('vin', '12');
+    // Worst case puts R1 high with R2 low, or R1 low with R2 high.
+    expect(calc.state['vout_1']).toBeCloseTo(8.25, 9);
+    expect(calc.state['vout_1_min']).toBeCloseTo(8.198243412797993, 9);
+    expect(calc.state['vout_1_max']).toBeCloseTo(8.301369863013699, 9);
+  });
+
+  it('widens the loaded extremes with a larger tolerance', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setSelection('r1Select', '1k');
+    calc.setSelection('r2Select', '1k');
+    calc.setDisplayText('vin', '10');
+    calc.setDisplayText('load_1', '1');
+    calc.setDisplayText('tolerance', '5');
+    expect(calc.state['tolerance']).toBeCloseTo(0.05, 9);
+    expect(calc.state['vout_1_min']).toBeCloseTo(4.25125, 9);
+    expect(calc.state['vout_1_max']).toBeCloseTo(4.75125, 9);
+  });
+
+  it('rejects a tolerance of 100% or more', () => {
+    const calc = new CalculatorRuntime(voltageDivider, registry);
+    calc.setDisplayText('tolerance', '150');
+    expect(calc.validationIssues.map((issue) => issue.message)).toContain(
+      'The tolerance must be at least 0% and below 100%.',
+    );
+  });
 });

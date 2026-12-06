@@ -81,6 +81,19 @@ function finite(
   return value;
 }
 
+/** Reads a finite input that may be zero but not negative. */
+function nonNegative(
+  state: Readonly<CalcState>,
+  name: string,
+  label: string,
+): number {
+  const value = finite(state, name, label);
+  if (value < 0) {
+    throw new Error(`${label} cannot be negative.`);
+  }
+  return value;
+}
+
 /** Reads a chosen table row, failing with a message fit for the UI. */
 function selection(
   state: Readonly<CalcState>,
@@ -198,6 +211,24 @@ export const inrushTransient: CalculatorDefinition = {
       validate: aboveZero('sourceVoltage', 'Enter a voltage above zero.'),
     },
     {
+      name: 'rampTime',
+      label: 'Input ramp time',
+      unit: 'us',
+      unitOptions: ['ns', 'us', 'ms', 's'],
+      default: 0,
+      description:
+        'Time the supply takes to reach its full voltage. Zero switches it ' +
+        'on instantly; a small figure softens the edge to model a real ' +
+        'driver.',
+      validate: (state) => {
+        const value = state['rampTime'];
+        if (typeof value === 'number' && Number.isFinite(value) && value < 0) {
+          return 'The input ramp time cannot be negative.';
+        }
+        return undefined;
+      },
+    },
+    {
       name: 'seriesInductance',
       label: 'Series inductance',
       unit: 'H',
@@ -214,7 +245,7 @@ export const inrushTransient: CalculatorDefinition = {
       name: 'inductorType',
       label: 'Inductor type',
       table: 'inductor-types',
-      default:'air',
+      default: 'air',
       description:
         'Material and construction class, which sets the saturation shape.',
     },
@@ -235,8 +266,8 @@ export const inrushTransient: CalculatorDefinition = {
       name: 'seriesResistance',
       label: 'Series resistance',
       unit: 'ohm',
-      defaultDisplayUnit: "mohm",
-      default: 0.010,
+      defaultDisplayUnit: 'mohm',
+      default: 0.01,
       description: 'Resistance in series with the inductance.',
       validate: aboveZero(
         'seriesResistance',
@@ -259,7 +290,7 @@ export const inrushTransient: CalculatorDefinition = {
       name: 'capacitor1Type',
       label: 'Capacitor 1 type',
       table: 'capacitor-types',
-      default: "x5r-0402",
+      default: 'x5r-0402',
       description: 'Dielectric and package of the load capacitor.',
     },
     {
@@ -302,7 +333,7 @@ export const inrushTransient: CalculatorDefinition = {
       name: 'capacitor2Type',
       label: 'Capacitor 2 type',
       table: 'capacitor-types',
-      default: "x5r-0402",
+      default: 'x5r-0402',
       description: 'Dielectric and package of the second capacitor.',
     },
     {
@@ -385,6 +416,11 @@ export const inrushTransient: CalculatorDefinition = {
     );
     const circuit: InrushCircuit = {
       sourceVoltage,
+      rampTime: convertUnit(
+        nonNegative(state, 'rampTime', 'The input ramp time'),
+        'us',
+        's',
+      ),
       seriesResistance: positive(
         state,
         'seriesResistance',

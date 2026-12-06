@@ -547,11 +547,17 @@ describe('CalculatorRuntime', () => {
 
   it('reports a contradictory fully pinned state', () => {
     const runtime = new CalculatorRuntime(ohmsLaw);
-    runtime.loadState({ voltage: 12000, current: 120, resistance: 200 });
+    runtime.loadState({
+      voltage: 12000,
+      current: 120,
+      resistance: 200,
+      power: 1_440_000,
+    });
     expect(runtime.state).toEqual({
       voltage: 12000,
       current: 120,
       resistance: 200,
+      power: 1_440_000,
     });
     expect(runtime.errors).toHaveLength(1);
     expect(runtime.errors[0]).toContain('cannot all hold at once');
@@ -560,13 +566,23 @@ describe('CalculatorRuntime', () => {
 
   it('accepts a consistent fully pinned state', () => {
     const runtime = new CalculatorRuntime(ohmsLaw);
-    runtime.loadState({ voltage: 12000, current: 120, resistance: 100 });
+    runtime.loadState({
+      voltage: 12000,
+      current: 120,
+      resistance: 100,
+      power: 1_440_000,
+    });
     expect(runtime.errors).toEqual([]);
   });
 
   it('resolves a contradictory state when a value is calculated', () => {
     const runtime = new CalculatorRuntime(ohmsLaw);
-    runtime.loadState({ voltage: 12000, current: 120, resistance: 200 });
+    runtime.loadState({
+      voltage: 12000,
+      current: 120,
+      resistance: 200,
+      power: 1_440_000,
+    });
     expect(runtime.errors).toHaveLength(1);
 
     runtime.calculate('resistance');
@@ -574,6 +590,21 @@ describe('CalculatorRuntime', () => {
     expect(runtime.state['resistance']).toBeCloseTo(100, 9);
     expect(runtime.state['voltage']).toBe(12000);
     expect(runtime.state['current']).toBe(120);
+    expect(runtime.state['power']).toBeCloseTo(1_440_000, 3);
+  });
+
+  it('keeps a read-only output live when another value is calculated', () => {
+    const runtime = new CalculatorRuntime(ohmsLaw);
+    runtime.setDisplayText('voltage', '12000');
+    runtime.setDisplayText('current', '120');
+    expect(runtime.state['power']).toBeCloseTo(1_440_000, 3);
+
+    runtime.calculate('resistance');
+    expect(runtime.isPinned('power')).toBe(false);
+
+    runtime.setDisplayText('current', '240');
+    expect(runtime.state['power']).toBeCloseTo(2_880_000, 3);
+    expect(runtime.errors).toEqual([]);
   });
 
   it('lists computable peers as plot targets', () => {

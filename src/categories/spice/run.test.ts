@@ -35,6 +35,7 @@ function linearCircuit(): InrushCircuit {
   );
   return {
     sourceVoltage: 400,
+    rampTime: 0,
     seriesResistance: 0.5,
     dampingResistance: 1,
     inductor,
@@ -59,6 +60,7 @@ function nonlinearCircuit(): InrushCircuit {
   const capacitor2 = resolveCapacitor(findCapacitorType('x7r-0603')!, 1e-6, 16);
   return {
     sourceVoltage: 12,
+    rampTime: 0,
     seriesResistance: 0.2,
     dampingResistance: 0.5,
     inductor,

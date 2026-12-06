@@ -27,6 +27,7 @@ import { highPassRlc } from './high-pass-rlc.js';
 import { inductanceAtBias } from './inductance-at-bias.js';
 import { inductorImpedance } from './inductor-impedance.js';
 import { inrushTransient } from '../spice/inrush.js';
+import { pmosInrushTransient } from '../spice/pmos-inrush.js';
 import { lowPassRlc } from './low-pass-rlc.js';
 import { ohmsLaw } from './ohms-law.js';
 import { pcbTraceResistance } from './pcb-trace-resistance.js';
@@ -90,7 +91,7 @@ export const calculators: readonly CalculatorDefinition[] = [
     batteryStateOfCharge,
   ]),
   ...inSection('RF', [friis]),
-  ...inSection('SPICE', [inrushTransient]),
+  ...inSection('SPICE', [inrushTransient, pmosInrushTransient]),
 ];
 
 export const guidebooks: readonly GuidebookDefinition[] = [

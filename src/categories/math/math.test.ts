@@ -3,10 +3,13 @@ import { CalculatorRuntime } from '../../framework/runtime.js';
 import { assertCalculatorTests } from '../../framework/testing.js';
 import { add } from './add.js';
 import { divide } from './divide.js';
+import { divisors } from './divisors.js';
+import { gcd } from './gcd.js';
+import { lcm } from './lcm.js';
 import { multiply } from './multiply.js';
 import { subtract } from './subtract.js';
 
-const CALCULATORS = [add, subtract, multiply, divide];
+const CALCULATORS = [add, subtract, multiply, divide, divisors, gcd, lcm];
 
 describe('Math category', () => {
   it('passes every calculator test case', () => {
@@ -58,5 +61,66 @@ describe('Divide', () => {
     calc.setDisplayText('value2', '0');
     expect(calc.state['quotient']).toBeNull();
     expect(calc.errors).toEqual([]);
+  });
+});
+
+describe('Divisors', () => {
+  it('lists every divisor as a comma-separated string', () => {
+    const calc = new CalculatorRuntime(divisors);
+    calc.setDisplayText('n', '36');
+    expect(calc.state['divisors']).toBe('1, 2, 3, 4, 6, 9, 12, 18, 36');
+    expect(calc.errors).toEqual([]);
+  });
+
+  it('rejects values that are not positive whole numbers', () => {
+    const calc = new CalculatorRuntime(divisors);
+    calc.setDisplayText('n', '2.5');
+    expect(calc.validationIssues.map((issue) => issue.variable)).toContain('n');
+    calc.setDisplayText('n', '0');
+    expect(calc.validationIssues.map((issue) => issue.variable)).toContain('n');
+  });
+});
+
+describe('GCD', () => {
+  it('computes the greatest common divisor', () => {
+    const calc = new CalculatorRuntime(gcd);
+    calc.setDisplayText('value1', '12');
+    calc.setDisplayText('value2', '18');
+    expect(calc.state['gcd']).toBe(6);
+    expect(calc.errors).toEqual([]);
+  });
+
+  it('rebuilds its variables when the slot count changes', () => {
+    const calc = new CalculatorRuntime(gcd);
+    calc.setDisplayText('value1', '12');
+    calc.setDisplayText('value2', '18');
+    calc.setConfig({ slots: 3 });
+    calc.setDisplayText('value3', '30');
+    expect(calc.state['gcd']).toBe(6);
+  });
+
+  it('rejects values that are not whole numbers', () => {
+    const calc = new CalculatorRuntime(gcd);
+    calc.setDisplayText('value1', '4.5');
+    expect(calc.validationIssues.map((issue) => issue.variable)).toContain(
+      'value1',
+    );
+  });
+});
+
+describe('LCM', () => {
+  it('computes the least common multiple', () => {
+    const calc = new CalculatorRuntime(lcm);
+    calc.setDisplayText('value1', '4');
+    calc.setDisplayText('value2', '6');
+    expect(calc.state['lcm']).toBe(12);
+    expect(calc.errors).toEqual([]);
+  });
+
+  it('treats a zero operand as zero', () => {
+    const calc = new CalculatorRuntime(lcm);
+    calc.setDisplayText('value1', '0');
+    calc.setDisplayText('value2', '5');
+    expect(calc.state['lcm']).toBe(0);
   });
 });

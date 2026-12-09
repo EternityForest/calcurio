@@ -90,6 +90,11 @@ export interface OperandSpec {
   readonly combine: (values: readonly number[]) => number | MissingValue;
   /** Unit for operands and result (defaults to dimensionless). */
   readonly unit?: UnitSymbol;
+  /**
+   * Optional per-operand domain check. Return a message when the operand's
+   * value is not acceptable for this calculator.
+   */
+  readonly validate?: (value: number) => string | undefined;
 }
 
 /**
@@ -102,12 +107,27 @@ export function buildOperands(
 ): readonly VariableDefinition[] {
   const unit = spec.unit ?? '1';
   const variables: VariableDefinition[] = [];
+  const validateOperand = spec.validate;
   for (let index = 0; index < spec.count; index += 1) {
-    variables.push({
-      name: slotName(index),
+    const name = slotName(index);
+    const operand: VariableDefinition = {
+      name,
       label: spec.operandLabel(index, spec.count),
       unit,
-    });
+    };
+    variables.push(
+      validateOperand
+        ? {
+            ...operand,
+            validate: (state: Readonly<CalcState>) => {
+              const value = state[name];
+              return typeof value === 'number' && Number.isFinite(value)
+                ? validateOperand(value)
+                : undefined;
+            },
+          }
+        : operand,
+    );
   }
   variables.push({
     name: spec.resultName,

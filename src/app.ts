@@ -7,6 +7,11 @@ export const CATEGORY_MANIFEST = {
     description: 'Everyday electrical calculations.',
     load: () => import('./categories/electrical/index.js'),
   },
+  rf: {
+    title: 'RF',
+    description: 'Antenna and radio-frequency calculations.',
+    load: () => import('./categories/rf/index.js'),
+  },
   math: {
     title: 'Math',
     description: 'Arithmetic primitives and a general expression evaluator.',

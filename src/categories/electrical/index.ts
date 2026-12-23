@@ -22,7 +22,6 @@ import { capacitanceAtDcBias } from './capacitance-at-dc-bias.js';
 import { capacitorImpedance } from './capacitor-impedance.js';
 import { capacitorParallel } from './capacitor-parallel.js';
 import { eSeriesCapacitors, eSeriesResistors } from './e-series.js';
-import { friis } from './friis.js';
 import { highPassRlc } from './high-pass-rlc.js';
 import { inductanceAtBias } from './inductance-at-bias.js';
 import { inductorImpedance } from './inductor-impedance.js';
@@ -90,7 +89,6 @@ export const calculators: readonly CalculatorDefinition[] = [
     energyWattsTime,
     batteryStateOfCharge,
   ]),
-  ...inSection('RF', [friis]),
   ...inSection('SPICE', [inrushTransient, pmosInrushTransient]),
 ];
 
